@@ -42,6 +42,7 @@ import { EmailBody } from './EmailBody';
 import { FollowUpControl, isOwnMessage } from './FollowUp';
 import { UnsubscribeButton } from './Unsubscribe';
 import { InsightCard } from './Insight';
+import { SecurityBanner } from './SecurityBanner';
 import { MessageLabels } from './Labels';
 import { MessageContextMenu, type MessageMenuTarget } from './MessageContextMenu';
 import { TranslationView, useMessageTranslation } from './Translation';
@@ -203,6 +204,7 @@ function MessageCard({
         <div className="message-content">
           {message.truncated && <Alert type="warning" showIcon icon={<WarningOutlined />} title={t.reader.truncated} style={{ marginBottom: 8 }} />}
           <MessageLabels messageId={message.id} threadId={message.threadId} labels={message.labels ?? []} />
+          {message.security && <SecurityBanner security={message.security} />}
           {message.insight && <InsightCard insight={message.insight} linkable />}
           {tr.showing ? (
             <TranslationView

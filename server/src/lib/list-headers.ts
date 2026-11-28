@@ -4,7 +4,7 @@ import type { ListInfo } from '../db/schema.js';
 const HEAD_BYTES = 128 * 1024;
 
 /** 取出原始邮件的头部并展开折行 */
-function headerBlock(source: Buffer) {
+export function headerBlock(source: Buffer) {
   const head = source.subarray(0, HEAD_BYTES).toString('latin1');
   const end = head.search(/\r?\n\r?\n/);
   return (end >= 0 ? head.slice(0, end) : head).replace(/\r?\n[ \t]+/g, ' ');

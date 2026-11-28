@@ -167,6 +167,40 @@ export type Insight = {
   createdAt: string;
 };
 
+export type SecurityVerdict = 'safe' | 'suspicious' | 'dangerous';
+export type SecuritySignalCode =
+  | 'brand_name'
+  | 'brand_subject'
+  | 'display_address'
+  | 'sender_lookalike'
+  | 'auth_dmarc_fail'
+  | 'auth_fail'
+  | 'reply_to_freemail'
+  | 'link_hosted'
+  | 'link_lookalike'
+  | 'link_ip'
+  | 'link_userinfo'
+  | 'link_punycode'
+  | 'link_mismatch'
+  | 'link_shortener'
+  | 'attachment_executable'
+  | 'attachment_double_ext'
+  | 'attachment_html'
+  | 'attachment_macro'
+  | 'urgency'
+  | 'first_contact';
+export type SecuritySignal = { code: SecuritySignalCode; weight: number; params?: Record<string, string> };
+export type SecurityLinkFlag = 'hosted' | 'lookalike' | 'ip' | 'userinfo' | 'punycode' | 'mismatch' | 'shortener';
+export type SecurityLink = { href: string; host: string; text: string; flags: SecurityLinkFlag[] };
+export type SecurityAuth = { spf?: string; dkim?: string; dmarc?: string; domain?: string };
+export type MessageSecurity = {
+  verdict: SecurityVerdict;
+  score: number;
+  signals: SecuritySignal[];
+  links: SecurityLink[];
+  auth: SecurityAuth | null;
+};
+
 export type MessageDetail = {
   id: number;
   threadId: string;
@@ -196,6 +230,8 @@ export type MessageDetail = {
   unsubscribe?: UnsubscribeInfo | null;
   // 当前目标语言的译文，没翻译过是 null
   translation?: Translation | null;
+  // 钓鱼与安全检测结果
+  security?: MessageSecurity | null;
 };
 
 // html 是只替换了文字的原邮件 HTML，纯文本邮件为 null

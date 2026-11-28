@@ -25,16 +25,19 @@ import { DeferredError, enqueue, registerJob, RetryableError } from './jobs.js';
 import { appUrl, notifyChannel, type EventName, type Notice } from './notify.js';
 import { listRules, ruleMatches } from './rules.js';
 import { allLabelIds, applyAiLabels, messageLabelIds, promptLabels } from './labels.js';
+import { ensureSecurity, guardInsight } from './security.js';
+import type { SecurityVerdict } from '../lib/phishing.js';
 
 const ALL = { accountIds: null };
 
 /** mailbox 是收到这封邮件的邮箱地址：接了多个邮箱时，靠它分辨是哪个邮箱收到的 */
-function messageNotice(m: Message, insight: MessageInsight | null, event: EventName, mailbox: string | undefined): Notice {
+function messageNotice(m: Message, insight: MessageInsight | null, event: EventName, mailbox: string | undefined, security?: SecurityVerdict): Notice {
   const from = m.fromName || m.fromAddress || L('未知发件人', 'Unknown sender');
   const code = insight?.extracted.codes[0];
   const lines = [insight?.summary || m.snippet];
   if (mailbox) lines.unshift(L(`收件邮箱：${mailbox}`, `Mailbox: ${mailbox}`));
   if (code) lines.unshift(L(`验证码：${code}`, `Code: ${code}`));
+  if (security && security !== 'safe') lines.unshift(L('⚠️ 疑似钓鱼邮件，不要点击其中的链接', '⚠️ Suspected phishing — do not click its links'));
   if (insight?.extracted.dueDate) lines.push(L(`截止：${insight.extracted.dueDate}`, `Due: ${insight.extracted.dueDate}`));
   return {
     event,
@@ -153,7 +156,14 @@ async function serialized<T>(key: string | null, fn: () => Promise<T>): Promise<
 }
 
 /** 规则动作：先执行不改变位置的动作，最后再移动，避免邮件被移走后后续动作找不到它 */
-async function runActions(rule: Rule, m: Message, insight: MessageInsight | null, notified: Set<number>, mailbox: string | undefined) {
+async function runActions(
+  rule: Rule,
+  m: Message,
+  insight: MessageInsight | null,
+  notified: Set<number>,
+  mailbox: string | undefined,
+  security?: SecurityVerdict,
+) {
   const done: string[] = [];
   const auth: AuthContext = { kind: 'session', userId: 0, scopes: [], scope: ALL, actor: `rule:${rule.id}` };
   const ordered = [...rule.actions].sort(
@@ -171,7 +181,7 @@ async function runActions(rule: Rule, m: Message, insight: MessageInsight | null
         case 'notify':
           if (a.channelId && !notified.has(a.channelId)) {
             notified.add(a.channelId);
-            const notice = messageNotice(m, insight, 'message.received', mailbox);
+            const notice = messageNotice(m, insight, 'message.received', mailbox, security);
             await notifyChannel(a.channelId, { ...notice, event: 'rule.matched', data: { ...notice.data, rule: { id: rule.id, name: rule.name } } });
           }
           break;
@@ -221,6 +231,10 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
   const result: Record<string, unknown> = {};
   const copies = await copiesOf(m);
 
+  // 0. 钓鱼与安全规则检测（先于 AI 分析，供降级和推送过滤使用）
+  const security = await ensureSecurity(m);
+  if (security.verdict !== 'safe') result.security = security.verdict;
+
   // 1. AI 分析
   let insight = (await db.query.messageInsights.findFirst({ where: eq(messageInsights.messageId, m.id) })) ?? null;
   const ai = await getAiConfig();
@@ -233,7 +247,7 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
   // 其他邮箱里的副本已经分析过，直接复用，不再调用 AI（重新分析除外）
   const copied = !insight && !payload.reanalyze && aiApplies ? await copiedInsight(copies) : null;
   if (copied) {
-    insight = await saveInsight(m.id, copied.insight);
+    insight = await saveInsight(m.id, guardInsight(copied.insight, security.verdict));
     await applyAiLabels(m.id, copied.labelIds);
     result.category = insight.category;
     result.copiedFrom = copied.from;
@@ -241,7 +255,7 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
   } else if ((!insight || payload.reanalyze) && aiApplies) {
     try {
       const out = await classifyMessage(m, ai, await promptLabels());
-      insight = await saveInsight(m.id, out.insight);
+      insight = await saveInsight(m.id, guardInsight(out.insight, security.verdict));
       await applyAiLabels(m.id, out.labelIds);
       result.category = insight.category;
       if (out.labelIds.length) result.labels = out.labelIds;
@@ -267,6 +281,8 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
       if (err instanceof DeferredError || (err instanceof RetryableError && !lastAttempt)) throw err;
       result.aiError = (err as Error).message;
     }
+  } else if (insight) {
+    insight = guardInsight(insight, security.verdict);
   }
   if (payload.analyzeOnly) return result;
 
@@ -285,7 +301,7 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
   const mailbox = acc?.email;
   for (const rule of junk ? [] : (await listRules()).filter((r) => r.enabled)) {
     if (!ruleMatches(rule, { message: m, insight, labelIds, knownLabels })) continue;
-    const actions = await runActions(rule, m, insight, notified, mailbox);
+    const actions = await runActions(rule, m, insight, notified, mailbox, security.verdict);
     matched.push(`${rule.name}: ${actions.join(', ')}`);
     await db
       .update(rules)
@@ -296,10 +312,11 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
   }
   if (matched.length) result.rules = matched;
 
-  // 3. 订阅了事件的渠道：每个渠道只推送一次，取最具体的事件
+  // 3. 订阅了事件的渠道：每个渠道只推送一次，取最具体的事件；危险邮件不推送重要提醒和验证码
+  const dangerous = security.verdict === 'dangerous';
   const events: EventName[] = junk ? [] : ['message.received'];
-  if (!junk && insight?.priority === 'high') events.unshift('message.important');
-  if (insight?.extracted.codes.length) events.unshift('message.verification');
+  if (!junk && !dangerous && insight?.priority === 'high') events.unshift('message.important');
+  if (!dangerous && insight?.extracted.codes.length) events.unshift('message.verification');
   const subscribed = events.length
     ? await db
         .select({ id: channels.id, events: channels.events })
@@ -310,7 +327,7 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
     if (notified.has(ch.id)) continue;
     const event = events.find((e) => ch.events.includes(e))!;
     notified.add(ch.id);
-    await notifyChannel(ch.id, messageNotice(m, insight, event, mailbox));
+    await notifyChannel(ch.id, messageNotice(m, insight, event, mailbox, security.verdict));
   }
   const sent = [...notified].filter((id) => !already.has(id));
   if (sent.length) {

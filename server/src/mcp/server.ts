@@ -170,6 +170,7 @@ function forAgent(m: MessageDetail, includeHtml = false) {
     attachments: m.attachments.filter((a) => !a.inline).map(({ index, filename, contentType, size }) => ({ index, filename, contentType, size })),
     body: text.length > MAX_BODY_CHARS ? L(`${text.slice(0, MAX_BODY_CHARS)}\n…[正文过长已截断]`, `${text.slice(0, MAX_BODY_CHARS)}\n…[body truncated]`) : text,
     ...(m.insight ? { insight: { ...m.insight, model: undefined, createdAt: undefined } } : {}),
+    ...(m.security && m.security.verdict !== 'safe' ? { security: { verdict: m.security.verdict, signals: m.security.signals } } : {}),
     ...(m.followUp ? { followUp: m.followUp } : {}),
     ...(m.unsubscribe ? { unsubscribe: { method: m.unsubscribe.method, unsubscribed: m.unsubscribe.unsubscribed } } : {}),
     ...(m.translation ? { translation: { language: m.translation.language, subject: m.translation.subject, body: m.translation.body } } : {}),

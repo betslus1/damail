@@ -9,6 +9,7 @@ import { parseRaw, readRaw } from './ingest.js';
 import { unsubscribeInfoFor } from './subscriptions.js';
 import { translationsFor } from './translate.js';
 import { labelsForMessages, labelsForThreads } from './labels.js';
+import { guardInsight, securityFor } from './security.js';
 import { L } from '../i18n/index.js';
 import { completeMessage } from './message-source.js';
 
@@ -411,23 +412,30 @@ export async function getMessage(scope: Scope, id: number): Promise<MessageDetai
   return (await withExtras([row]))[0]!;
 }
 
-/** 补上跟进提醒和退订信息 */
+/** 补上跟进提醒、退订、译文、标签和安全检测信息 */
 async function withExtras(rows: { m: Message; accountEmail: string; folderPath: string; folderSpecialUse: string | null; insight: MessageInsight | null }[]) {
   // 在详情里列出完整附件，避免预览末尾之外的附件不可见。
   for (const row of rows) if (row.m.truncated) row.m = await completeMessage(row.m);
-  const [fus, unsub, translations, labelMap] = await Promise.all([
+  const [fus, unsub, translations, labelMap, secMap] = await Promise.all([
     followUpsFor(rows.map((r) => r.m)),
     unsubscribeInfoFor(rows.map((r) => r.m)),
     translationsFor(rows.map((r) => r.m.id)),
     labelsForMessages(rows.map((r) => r.m.id)),
+    securityFor(rows.map((r) => r.m)),
   ]);
-  return rows.map((r) => ({
-    ...toDetail(r.m, r),
-    followUp: fus.get(`${r.m.accountId}|${r.m.messageId}`) ?? null,
-    unsubscribe: unsub.get(r.m.id) ?? null,
-    translation: translations.get(r.m.id) ?? null,
-    labels: labelMap.get(r.m.id) ?? [],
-  }));
+  return rows.map((r) => {
+    const sec = secMap.get(r.m.id);
+    const security = sec ? { verdict: sec.verdict, score: sec.score, signals: sec.signals, links: sec.links, auth: sec.auth } : null;
+    const insight = sec ? guardInsight(r.insight, sec.verdict) : r.insight;
+    return {
+      ...toDetail(r.m, { ...r, insight }),
+      followUp: fus.get(`${r.m.accountId}|${r.m.messageId}`) ?? null,
+      unsubscribe: unsub.get(r.m.id) ?? null,
+      translation: translations.get(r.m.id) ?? null,
+      labels: labelMap.get(r.m.id) ?? [],
+      security,
+    };
+  });
 }
 
 export async function getThread(scope: Scope, threadId: string) {
