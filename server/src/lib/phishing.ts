@@ -108,17 +108,10 @@ function normalizeLabel(label: string) {
   return label.replace(/0/g, 'o').replace(/[1!|]/g, 'l').replace(/3/g, 'e').replace(/5/g, 's').replace(/rn/g, 'm').replace(/vv/g, 'w');
 }
 
-function editDistance(a: string, b: string) {
-  if (Math.abs(a.length - b.length) > 1) return 2;
-  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)] as number[]);
-  for (let j = 1; j <= b.length; j++) dp[0]![j] = j;
-  for (let i = 1; i <= a.length; i++)
-    for (let j = 1; j <= b.length; j++)
-      dp[i]![j] = Math.min(dp[i - 1]![j]! + 1, dp[i]![j - 1]! + 1, dp[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
-  return dp[a.length]![b.length]!;
-}
-
-/** 仿冒品牌的域名：paypa1.com、amazon-billing.com、secure-icloud.net、paypai.com；品牌官方域名不算 */
+/**
+ * 仿冒品牌的域名：paypa1.com、amazon-billing.com、secure-icloud.net；品牌官方域名不算。
+ * 不按编辑距离判断：ucloud.cn 和 icloud 只差一个字母，正常公司的域名误报太多
+ */
 export function lookalikeBrand(host: string): Brand | null {
   const base = baseDomain(host);
   const label = base.split('.')[0] ?? '';
@@ -129,7 +122,6 @@ export function lookalikeBrand(host: string): Brand | null {
     const parts = norm.split('-');
     for (const token of brand.tokens) {
       if (norm === token || parts.includes(token)) return brand;
-      if (token.length >= 6 && editDistance(norm, token) === 1) return brand;
     }
   }
   return null;
@@ -187,17 +179,28 @@ function linksFromText(text: string): RawLink[] {
   return [...text.matchAll(/https?:\/\/[^\s<>"')\]]+/gi)].slice(0, MAX_LINKS).map((m) => ({ href: m[0], text: '' }));
 }
 
-/** Outlook 的安全链接、Google 的跳转会把真正的地址包在参数里，先拆出来 */
-function unwrap(url: URL): URL {
+/**
+ * 跳转和点击跟踪会把真正的地址包在里面，先拆出来再检查：
+ * - Outlook 安全链接、Google 跳转：放在 url / q 参数里
+ * - 其他跟踪链接（如 Amazon SES 的 awstrack.me/L0/https:%2F%2F…）：目标地址编码后嵌在路径或参数里。
+ *   钓鱼邮件常借正规邮件平台发出，真正的落地页藏在跟踪链接后面
+ */
+function unwrap(url: URL, depth = 0): URL {
+  if (depth > 2) return url;
   try {
-    if (under(url.hostname.toLowerCase(), 'safelinks.protection.outlook.com')) {
-      const inner = url.searchParams.get('url');
-      if (inner && /^https?:/i.test(inner)) return new URL(inner);
+    const host = url.hostname.toLowerCase();
+    let inner: string | null = null;
+    if (under(host, 'safelinks.protection.outlook.com')) inner = url.searchParams.get('url');
+    else if ((host === 'www.google.com' || host === 'google.com') && url.pathname === '/url') inner = url.searchParams.get('q') ?? url.searchParams.get('url');
+    else {
+      const encoded = /https?(?::|%3A)%2F%2F[^&/?#\s]+/i.exec(url.pathname + url.search)?.[0];
+      if (encoded) inner = decodeURIComponent(encoded);
+      else for (const v of url.searchParams.values()) if (/^https?:\/\/[^\s]+$/i.test(v)) {
+        inner = v;
+        break;
+      }
     }
-    if ((url.hostname === 'www.google.com' || url.hostname === 'google.com') && url.pathname === '/url') {
-      const inner = url.searchParams.get('q') ?? url.searchParams.get('url');
-      if (inner && /^https?:/i.test(inner)) return new URL(inner);
-    }
+    if (inner && /^https?:\/\//i.test(inner)) return unwrap(new URL(inner), depth + 1);
   } catch {
     // 拆不出来就按原地址算
   }
@@ -251,6 +254,19 @@ const HTML_FILE = /\.(html?|shtml|xhtml|svg|mht|mhtml)$/i;
 const MACRO = /\.(docm|dotm|xlsm|xltm|xlam|pptm|potm|ppam|sldm)$/i;
 const DOUBLE_EXT = /\.(pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|txt|csv|rtf|zip)\s*\.(exe|scr|com|pif|bat|cmd|js|jse|vbs|vbe|wsf|hta|lnk|iso|img|html?|svg)$/i;
 
+/** HTML 的可见文字（粗略）：去掉 style/script 和标签，解开常见实体 */
+function htmlText(html: string | null) {
+  if (!html) return '';
+  return html
+    .slice(0, MAX_HTML)
+    .replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/\s+/g, ' ')
+    .slice(0, 20000);
+}
+
 // ---------------- 汇总 ----------------
 
 export function analyzeSecurity(input: AnalyzeInput): SecurityReport {
@@ -262,7 +278,9 @@ export function analyzeSecurity(input: AnalyzeInput): SecurityReport {
   const fromDomain = domainOf(input.fromAddress);
   const fromName = (input.fromName ?? '').trim();
   const body = input.textBody ?? '';
-  const sensitive = SENSITIVE.test(`${input.subject}\n${body}`);
+  // 不少 HTML 邮件的纯文本部分只有一句「请用 HTML 查看」，催促、索要登录的话只在 HTML 里
+  const wording = `${input.subject}\n${body.slice(0, 20000)}\n${htmlText(input.htmlBody)}`;
+  const sensitive = SENSITIVE.test(wording);
 
   // 发件人：显示名、主题自称品牌，但发件域名不是品牌的
   const nameBrand = BRANDS.find((b) => b.name.test(fromName));
@@ -330,7 +348,7 @@ export function analyzeSecurity(input: AnalyzeInput): SecurityReport {
   }
 
   // 催促、陌生发件人：单独不足以判断，只在叠加时起作用
-  if (URGENCY.test(`${input.subject}\n${body.slice(0, 20000)}`)) add('urgency', 10);
+  if (URGENCY.test(wording)) add('urgency', 10);
   if (input.firstContact) add('first_contact', 10);
 
   const score = Math.min(100, signals.reduce((s, x) => s + x.weight, 0));

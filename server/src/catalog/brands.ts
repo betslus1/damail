@@ -15,14 +15,15 @@ export const BRANDS: Brand[] = [
     key: 'aws',
     label: 'AWS',
     name: /\bAWS\b|\bAmazon Web Services\b/i,
-    domains: ['amazon.com', 'amazon.cn', 'amazonaws.cn'],
+    // .aws 是 Amazon 自己的顶级域名（signin.aws），AWS 通知现在也从 aws.com 发出
+    domains: ['amazon.com', 'amazon.cn', 'amazonaws.cn', 'aws.com', 'aws'],
     tokens: [],
   },
   {
     key: 'amazon',
     label: 'Amazon',
     name: /\bAmazon\b|亚马逊/i,
-    domains: ['amazon.com', 'amazon.co.uk', 'amazon.de', 'amazon.co.jp', 'amazon.cn', 'amazon.fr', 'amazon.it', 'amazon.es', 'amazon.ca', 'amazon.com.au', 'amazon.in', 'amazon.sg', 'amazon.nl', 'amazon.com.mx', 'amazon.com.br', 'amazonpay.com', 'primevideo.com', 'audible.com', 'kindle.com'],
+    domains: ['amazon.com', 'aws.com', 'aws', 'amazon.co.uk', 'amazon.de', 'amazon.co.jp', 'amazon.cn', 'amazon.fr', 'amazon.it', 'amazon.es', 'amazon.ca', 'amazon.com.au', 'amazon.in', 'amazon.sg', 'amazon.nl', 'amazon.com.mx', 'amazon.com.br', 'amazonpay.com', 'primevideo.com', 'audible.com', 'kindle.com'],
     tokens: ['amazon'],
   },
   {

@@ -182,4 +182,37 @@ describe('钓鱼规则检测', () => {
     assert.equal(r.verdict, 'safe');
     assert.equal(r.links.length, 0);
   });
+  // 真实攻击的写法：借 Amazon SES 发出，「登录」链接是 awstrack.me 点击跟踪，S3 地址编码后藏在路径里
+  test('点击跟踪链接里藏着的 S3 地址也能拆出来（真实钓鱼邮件的结构）', () => {
+    const target = 'https://us-east-1-0a1b2c3d4e5f.s3.us-east-1.amazonaws.com/7f3e9c1d2b4a';
+    const tracked = `https://abc123.r.us-east-1.awstrack.me/L0/${target.replace(/\//g, '%2F')}/1/0100-abcd/sig=473`;
+    const r = analyzeSecurity(
+      input({
+        fromName: 'AWS Billing',
+        fromAddress: 'billing@unrelated-au.example.com.au',
+        subject: 'Payment issue on your AWS account',
+        textBody: 'We could not process the payment for your AWS account. Sign in to update your payment method within 48 hours.',
+        htmlBody: `<p>Sign in to your AWS account:</p><a href="${tracked}">${target}</a>`,
+        firstContact: true,
+      }),
+    );
+    assert.equal(r.verdict, 'dangerous');
+    assert.ok(codes(r).includes('link_hosted'));
+    assert.equal(r.links[0]!.host, 'us-east-1-0a1b2c3d4e5f.s3.us-east-1.amazonaws.com');
+    // 拆开后显示的地址和真实地址一致，不应再报「文字与地址不符」
+    assert.ok(!codes(r).includes('link_mismatch'));
+  });
+
+  test('只差一个字母的正常公司域名不算仿冒（ucloud.cn 不是 icloud）', () => {
+    assert.equal(lookalikeBrand('notice.ucloud.cn'), null);
+    const r = analyzeSecurity(input({ fromName: 'UCloud', fromAddress: 'noreply@notice.ucloud.cn', subject: 'UCloud资源即将到期告警' }));
+    assert.equal(r.verdict, 'safe');
+  });
+
+  test('AWS 从 aws.com 和 .aws 顶级域名发出的通知算官方', () => {
+    for (const fromAddress of ['no-reply@aws.com', 'no-reply@signin.aws', 'no-reply@verify.signin.aws']) {
+      const r = analyzeSecurity(input({ fromName: 'Amazon Web Services', fromAddress, subject: 'Your AWS password was updated', textBody: 'Sign in to the console.' }));
+      assert.ok(!codes(r).includes('brand_name') && !codes(r).includes('brand_subject'), fromAddress);
+    }
+  });
 });

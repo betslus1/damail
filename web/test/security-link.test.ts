@@ -70,4 +70,19 @@ describe('securityLink', () => {
       after: '/login',
     });
   });
+  test('点击跟踪链接里编码的目标地址能拆出来并命中服务端标记', () => {
+    const target = 'https://us-east-1-0a1b2c3d4e5f.s3.us-east-1.amazonaws.com/7f3e9c1d2b4a';
+    const tracked = `https://abc123.r.us-east-1.awstrack.me/L0/${target.replace(/\//g, '%2F')}/1/0100-abcd/sig=473`;
+    const security = {
+      verdict: 'suspicious' as const,
+      score: 40,
+      signals: [],
+      links: [{ href: target, host: 'us-east-1-0a1b2c3d4e5f.s3.us-east-1.amazonaws.com', text: target, flags: ['hosted' as const] }],
+      auth: null,
+    };
+    const info = checkLinkClick(tracked, target, security);
+    assert.ok(info);
+    assert.equal(info.href, target);
+    assert.deepEqual(info.flags, ['hosted']);
+  });
 });

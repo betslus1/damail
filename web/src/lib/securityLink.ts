@@ -28,17 +28,25 @@ export function baseDomain(host: string): string {
 
 const under = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
 
-function unwrapUrl(url: URL): URL {
+/** 拆出跳转、点击跟踪里真正的目标地址，规则和服务端 lib/phishing.ts 的 unwrap 一致 */
+function unwrapUrl(url: URL, depth = 0): URL {
+  if (depth > 2) return url;
   try {
     const h = url.hostname.toLowerCase();
-    if (under(h, 'safelinks.protection.outlook.com')) {
-      const inner = url.searchParams.get('url');
-      if (inner && /^https?:/i.test(inner)) return new URL(inner);
+    let inner: string | null = null;
+    if (under(h, 'safelinks.protection.outlook.com')) inner = url.searchParams.get('url');
+    else if ((h === 'www.google.com' || h === 'google.com') && url.pathname === '/url') inner = url.searchParams.get('q') ?? url.searchParams.get('url');
+    else {
+      const encoded = /https?(?::|%3A)%2F%2F[^&/?#\s]+/i.exec(url.pathname + url.search)?.[0];
+      if (encoded) inner = decodeURIComponent(encoded);
+      else
+        for (const v of url.searchParams.values())
+          if (/^https?:\/\/[^\s]+$/i.test(v)) {
+            inner = v;
+            break;
+          }
     }
-    if ((h === 'www.google.com' || h === 'google.com') && url.pathname === '/url') {
-      const inner = url.searchParams.get('q') ?? url.searchParams.get('url');
-      if (inner && /^https?:/i.test(inner)) return new URL(inner);
-    }
+    if (inner && /^https?:\/\//i.test(inner)) return unwrapUrl(new URL(inner), depth + 1);
   } catch {
     // 拆不出来就按原地址算
   }
