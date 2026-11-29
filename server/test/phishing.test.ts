@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { analyzeSecurity, baseDomain, lookalikeBrand, parseAuthResults, type AnalyzeInput } from '../src/lib/phishing.js';
+import { analyzeSecurity, baseDomain, htmlText, lookalikeBrand, parseAuthResults, type AnalyzeInput } from '../src/lib/phishing.js';
 
 function input(patch: Partial<AnalyzeInput> = {}): AnalyzeInput {
   return {
@@ -164,7 +164,8 @@ describe('钓鱼规则检测', () => {
       }),
     );
     assert.ok(codes(r).includes('link_hosted'));
-    assert.equal(r.links[0]?.href, inner);
+    assert.equal(r.links[0]?.href, new URL(safeLink).href);
+    assert.equal(r.links[0]?.target, inner);
     assert.equal(r.links[0]?.host, 'bucket.s3.us-east-1.amazonaws.com');
   });
 
@@ -209,10 +210,160 @@ describe('钓鱼规则检测', () => {
     assert.equal(r.verdict, 'safe');
   });
 
-  test('AWS 从 aws.com 和 .aws 顶级域名发出的通知算官方', () => {
-    for (const fromAddress of ['no-reply@aws.com', 'no-reply@signin.aws', 'no-reply@verify.signin.aws']) {
+  test('AWS 从 aws.com、amazonaws.com、amazon.co.jp 和 .aws 发出的通知算官方，不被误报', () => {
+    for (const fromAddress of ['no-reply@aws.com', 'no-reply@signin.aws', 'no-reply@verify.signin.aws', 'no-reply@amazonaws.com', 'no-reply@amazon.co.jp']) {
       const r = analyzeSecurity(input({ fromName: 'Amazon Web Services', fromAddress, subject: 'Your AWS password was updated', textBody: 'Sign in to the console.' }));
       assert.ok(!codes(r).includes('brand_name') && !codes(r).includes('brand_subject'), fromAddress);
     }
+    const spoof = analyzeSecurity(input({ fromName: 'Amazon Web Services', fromAddress: 'no-reply@evil.example', subject: 'Account notice' }));
+    assert.ok(codes(spoof).includes('brand_name'));
+  });
+
+  // ---- S1: 仅已知跳转和跟踪域名拆包 + 协议相对链接 ----
+
+  test('S1: 恶意链接附带 ?x=https://www.paypal.com 不会被拆包绕过', () => {
+    const cases: Array<{ href: string; flag: 'ip' | 'lookalike' | 'punycode' | 'hosted' }> = [
+      { href: 'http://198.51.100.10/login?x=https://www.paypal.com', flag: 'ip' },
+      { href: 'https://paypa1-secure.example/login?x=https://www.paypal.com', flag: 'lookalike' },
+      { href: 'https://xn--pypal-4ve.example/login?x=https://www.paypal.com', flag: 'punycode' },
+      { href: 'https://bucket.s3.us-east-1.amazonaws.com/login?x=https://www.paypal.com', flag: 'hosted' },
+    ];
+    for (const c of cases) {
+      const r = analyzeSecurity(input({ htmlBody: `<a href="${c.href}">Sign in</a>` }));
+      assert.equal(r.links.length, 1, c.href);
+      assert.ok(r.links[0]!.flags.includes(c.flag), `${c.href} should keep ${c.flag}`);
+      assert.equal(r.links[0]!.target, undefined, `${c.href} must not be unwrapped`);
+    }
+  });
+
+  test('S1: click.、t. 这类按主机名认出的跟踪主机不拆包，和发件人主域名不同时文字不符照样标记', () => {
+    const html = '<a href="https://click.evil.example/r?u=https://www.paypal.com">www.paypal.com</a>';
+    const r = analyzeSecurity(input({ fromAddress: 'news@shop.example', htmlBody: html }));
+    assert.equal(r.links[0]?.target, undefined);
+    assert.ok(r.links[0]?.flags.includes('mismatch'));
+    // 发件人自己的跟踪子域名照常放过
+    const own = analyzeSecurity(input({ fromAddress: 'news@evil.example', htmlBody: html }));
+    assert.ok(!own.links.some((l) => l.flags.includes('mismatch')));
+  });
+
+  test('S1: Google /url、UrlDefense 和协议相对链接 //host/path 均正确检查', () => {
+    const gTarget = 'https://paypa1-secure.example/login';
+    const gUrl = `https://www.google.com/url?q=${encodeURIComponent(gTarget)}`;
+    const rGoogle = analyzeSecurity(input({ htmlBody: `<a href="${gUrl}">Verify</a>` }));
+    assert.ok(codes(rGoogle).includes('link_lookalike'));
+    assert.equal(rGoogle.links[0]?.href, gUrl);
+    assert.equal(rGoogle.links[0]?.target, gTarget);
+    assert.equal(rGoogle.links[0]?.host, 'paypa1-secure.example');
+
+    const ppUrl = 'https://urldefense.com/v3/__https://bucket.s3.us-east-1.amazonaws.com/x__;!!abc$';
+    const rPp = analyzeSecurity(input({ htmlBody: `<a href="${ppUrl}">Open</a>` }));
+    assert.ok(codes(rPp).includes('link_hosted'));
+    assert.equal(rPp.links[0]?.target, 'https://bucket.s3.us-east-1.amazonaws.com/x');
+
+    const rProtoRel = analyzeSecurity(input({ htmlBody: '<a href="//paypa1-secure.example/login">Sign in</a>' }));
+    assert.ok(codes(rProtoRel).includes('link_lookalike'));
+    assert.equal(rProtoRel.links[0]?.href, 'https://paypa1-secure.example/login');
+    assert.equal(rProtoRel.links[0]?.target, undefined);
+    assert.equal(rProtoRel.links[0]?.host, 'paypa1-secure.example');
+  });
+
+  // ---- S3: 线性 htmlText 性能与语义 ----
+
+  test('S3: htmlText 在极端畸形输入（200k < 与 200k <style）下线性完成且保持语义', () => {
+    const t0 = performance.now();
+    htmlText('<'.repeat(200_000));
+    const d1 = performance.now() - t0;
+    assert.ok(d1 < 300, `200k < took ${d1.toFixed(1)}ms`);
+
+    const t1 = performance.now();
+    htmlText('<style'.repeat(200_000));
+    const d2 = performance.now() - t1;
+    assert.ok(d2 < 300, `200k <style took ${d2.toFixed(1)}ms`);
+
+    const text = htmlText('<head><title>T</title></head><style>.a{color:red}</style><script>alert(1)</script><p>Hello&nbsp;&amp;&nbsp;World</p>');
+    assert.equal(text, 'Hello & World');
+  });
+
+  // ---- S6: 官方发件人豁免与 sharepoint.com ----
+
+  test('S6: 官方发件人冒充其他品牌或缺少正向认证时不抑制链接标记；有正向认证且未冒充时才抑制', () => {
+    const link = '<a href="https://bit.ly/abc">Click</a>';
+    const passAuth = 'Authentication-Results: mx.example.net; spf=pass; dkim=pass; dmarc=pass header.from=paypal.com';
+
+    // 缺少认证头：即使是 paypal.com 也不抑制短链接标记
+    const noAuth = analyzeSecurity(input({ fromName: 'PayPal', fromAddress: 'service@paypal.com', htmlBody: link, headers: null }));
+    assert.ok(codes(noAuth).includes('link_shortener'));
+
+    // 官方域名但显示名冒充 Apple：不抑制短链接标记
+    const spoofOther = analyzeSecurity(input({ fromName: 'Apple Support', fromAddress: 'service@paypal.com', htmlBody: link, headers: passAuth }));
+    assert.ok(codes(spoofOther).includes('brand_name'));
+    assert.ok(codes(spoofOther).includes('link_shortener'));
+
+    // 正向认证且未冒充其他品牌：抑制弱链接标记
+    const legit = analyzeSecurity(input({ fromName: 'PayPal', fromAddress: 'service@paypal.com', htmlBody: link, headers: passAuth }));
+    assert.ok(!codes(legit).includes('link_shortener'));
+  });
+
+  test('S6: tenant.sharepoint.com 不算 Microsoft 官方发件人，且链接标为 hosted', () => {
+    const r = analyzeSecurity(
+      input({
+        fromName: 'Microsoft SharePoint',
+        fromAddress: 'share@contoso.sharepoint.com',
+        subject: 'Please sign in to view document',
+        htmlBody: '<a href="https://contoso.sharepoint.com/sites/phish/login.aspx">Sign in</a>',
+      }),
+    );
+    assert.ok(codes(r).includes('brand_name'));
+    assert.ok(codes(r).includes('link_hosted'));
+    assert.ok(!codes(r).includes('link_lookalike'));
+    assert.deepEqual(r.links[0]?.flags, ['hosted']);
+  });
+
+  // ---- S7: Authentication-Results 折行与多条同 authserv-id 合并 ----
+
+  test('S7: 折行的 Gmail 认证头、同 authserv-id 合并及忽略不同 authserv-id', () => {
+    const gmail = [
+      'Authentication-Results: mx.google.com;',
+      '       dkim=pass header.i=@example.com header.s=s1;',
+      '       spf=pass (google.com: domain of a@example.com) smtp.mailfrom=a@example.com;',
+      '       dmarc=pass (p=REJECT) header.from=example.com',
+    ].join('\r\n');
+    assert.deepEqual(parseAuthResults(gmail), { spf: 'pass', dkim: 'pass', dmarc: 'pass', domain: 'example.com' });
+
+    // 顶上先有 arc=none，同 authserv-id 下方有 fail，再下方有伪造 authserv-id 的 pass
+    const multi = [
+      'Authentication-Results: mx.example.net; arc=none',
+      'Authentication-Results: mx.example.net; spf=fail; dkim=fail; dmarc=fail header.from=paypal.com',
+      'Authentication-Results: forged.attacker; spf=pass; dkim=pass; dmarc=pass header.from=paypal.com',
+    ].join('\r\n');
+    assert.deepEqual(parseAuthResults(multi), { spf: 'fail', dkim: 'fail', dmarc: 'fail', domain: 'paypal.com' });
+
+    const r = analyzeSecurity(input({ fromName: 'PayPal', fromAddress: 'service@paypal.com', headers: multi }));
+    assert.ok(codes(r).includes('auth_dmarc_fail'));
+
+    // 顶上只有 arc=none，下方不同 authserv-id 里的 pass 必须被忽略
+    const onlyOther = [
+      'Authentication-Results: mx.example.net; arc=none',
+      'Authentication-Results: forged.attacker; spf=pass; dkim=pass; dmarc=pass header.from=paypal.com',
+    ].join('\r\n');
+    assert.equal(parseAuthResults(onlyOther), null);
+  });
+
+  // ---- P1: SHOWN_URL 文件扩展名白名单与仿冒词归一化 ----
+
+  test('P1: 链接文字为常见文件或技术后缀（Next.js、invoice.pdf 等）不误报 link_mismatch', () => {
+    for (const label of ['Next.js', 'invoice.pdf', 'README.md', 'report.html', 'archive.zip', 'photo.png', 'main.tsx']) {
+      const r = analyzeSecurity(input({ htmlBody: `<a href="https://docs.other.example/file">${label}</a>` }));
+      assert.ok(!codes(r).includes('link_mismatch'), `${label} should not trigger link_mismatch`);
+    }
+    // 明确带协议或 www. 前缀时照常检查
+    const explicit = analyzeSecurity(input({ htmlBody: '<a href="https://evil.example/x">https://next.js/docs</a>' }));
+    assert.ok(codes(explicit).includes('link_mismatch'));
+  });
+
+  test('P1: 品牌仿冒词编译时做同形归一化（office365-login.com → Microsoft）', () => {
+    assert.equal(lookalikeBrand('office365-login.com')?.key, 'microsoft');
+    const r = analyzeSecurity(input({ htmlBody: '<a href="https://office365-login.com/auth">Sign in</a>' }));
+    assert.ok(codes(r).includes('link_lookalike'));
   });
 });

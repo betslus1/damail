@@ -25,8 +25,8 @@ import { DeferredError, enqueue, registerJob, RetryableError } from './jobs.js';
 import { appUrl, notifyChannel, type EventName, type Notice } from './notify.js';
 import { listRules, ruleMatches } from './rules.js';
 import { allLabelIds, applyAiLabels, messageLabelIds, promptLabels } from './labels.js';
-import { ensureSecurity, guardInsight } from './security.js';
-import type { SecurityVerdict } from '../lib/phishing.js';
+import { aiSecurityFacts, ensureSecurity, guardInsight, resolveFor, SAFE_REPORT } from './security.js';
+import type { ResolvedSecurity, SecurityReport, SecurityVerdict } from '../lib/phishing.js';
 
 const ALL = { accountIds: null };
 
@@ -99,7 +99,7 @@ async function copiesOf(m: Message): Promise<number[]> {
   return rows.map((r) => r.id);
 }
 
-/** 副本已有的分析结果（取最新的一份）和它上面 AI 打的标签 */
+/** 副本已有的分析结果（取最新的一份）和它上面 AI 打的标签；AI 钓鱼判断按单封邮件算，不跨副本复用 */
 async function copiedInsight(copies: number[]) {
   if (!copies.length) return null;
   const [src] = await db.select().from(messageInsights).where(inArray(messageInsights.messageId, copies)).orderBy(desc(messageInsights.createdAt)).limit(1);
@@ -108,8 +108,8 @@ async function copiedInsight(copies: number[]) {
     .select({ labelId: messageLabels.labelId })
     .from(messageLabels)
     .where(and(eq(messageLabels.messageId, src.messageId), eq(messageLabels.source, 'ai'), eq(messageLabels.removed, false)));
-  const { messageId, createdAt: _, ...insight } = src;
-  return { from: messageId, insight, labelIds: labels.map((l) => l.labelId) };
+  const { messageId, createdAt: _, phishing: __, ...insight } = src;
+  return { from: messageId, insight: { ...insight, phishing: null }, labelIds: labels.map((l) => l.labelId) };
 }
 
 /** 已经为某个副本推送过的渠道：一个渠道对同一封邮件只推送一次 */
@@ -231,11 +231,15 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
   const result: Record<string, unknown> = {};
   const copies = await copiesOf(m);
 
-  // 0. 钓鱼与安全规则检测（先于 AI 分析，供降级和推送过滤使用）
-  const security = await ensureSecurity(m);
-  if (security.verdict !== 'safe') result.security = security.verdict;
+  // 0. 钓鱼与安全规则检测（先于 AI 分析）。任何安全检测异常只记日志并按安全兜底，不阻断 AI 分析、规则与通知
+  let ruleSecurity: SecurityReport = SAFE_REPORT;
+  try {
+    ruleSecurity = await ensureSecurity(m);
+  } catch (err) {
+    console.warn(`[security] 邮件 ${m.id} 流水线安全检测失败，按安全处理`, (err as Error).message);
+  }
 
-  // 1. AI 分析
+  // 1. AI 分析（入库保留原始摘要，读取、规则和通知时按当前安全等级实时降级，避免误报后不可恢复）
   let insight = (await db.query.messageInsights.findFirst({ where: eq(messageInsights.messageId, m.id) })) ?? null;
   const ai = await getAiConfig();
   // 自动分析看开关和范围；补做（analyzeOnly）和重新分析是手动发起的，只要求 AI 启用
@@ -247,29 +251,35 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
   // 其他邮箱里的副本已经分析过，直接复用，不再调用 AI（重新分析除外）
   const copied = !insight && !payload.reanalyze && aiApplies ? await copiedInsight(copies) : null;
   if (copied) {
-    insight = await saveInsight(m.id, guardInsight(copied.insight, security.verdict));
+    insight = await saveInsight(m.id, copied.insight);
     await applyAiLabels(m.id, copied.labelIds);
     result.category = insight.category;
     result.copiedFrom = copied.from;
     bus.publish({ type: 'messages.updated', accountId: m.accountId, folderId: m.folderId });
   } else if ((!insight || payload.reanalyze) && aiApplies) {
     try {
-      const out = await classifyMessage(m, ai, await promptLabels());
-      insight = await saveInsight(m.id, guardInsight(out.insight, security.verdict));
+      let facts: string | null = null;
+      try {
+        facts = await aiSecurityFacts(m);
+      } catch (err) {
+        console.warn(`[security] 邮件 ${m.id} 获取 AI 安全事实失败`, (err as Error).message);
+      }
+      const out = await classifyMessage(m, ai, await promptLabels(), { securityFacts: facts });
+      insight = await saveInsight(m.id, out.insight);
       await applyAiLabels(m.id, out.labelIds);
       result.category = insight.category;
       if (out.labelIds.length) result.labels = out.labelIds;
       bus.publish({ type: 'messages.updated', accountId: m.accountId, folderId: m.folderId });
-      // 重新分析时，已有分析结果的副本一起更新，免得各邮箱看到的不一样
+      // 重新分析时，已有分析结果的副本一起更新（保留各自独立的 phishing 判断），免得各邮箱看到的不一样
       if (payload.reanalyze && copies.length) {
-        const { messageId: _, createdAt: __, ...fresh } = insight;
+        const { messageId: _, createdAt: __, phishing: ___, ...fresh } = insight;
         const synced = await db
-          .select({ id: messages.id, accountId: messages.accountId, folderId: messages.folderId })
+          .select({ id: messages.id, accountId: messages.accountId, folderId: messages.folderId, phishing: messageInsights.phishing })
           .from(messages)
           .innerJoin(messageInsights, eq(messageInsights.messageId, messages.id))
           .where(inArray(messages.id, copies));
         for (const c of synced) {
-          await saveInsight(c.id, fresh);
+          await saveInsight(c.id, { ...fresh, phishing: c.phishing });
           await applyAiLabels(c.id, out.labelIds);
           bus.publish({ type: 'messages.updated', accountId: c.accountId, folderId: c.folderId });
         }
@@ -281,9 +291,16 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
       if (err instanceof DeferredError || (err instanceof RetryableError && !lastAttempt)) throw err;
       result.aiError = (err as Error).message;
     }
-  } else if (insight) {
-    insight = guardInsight(insight, security.verdict);
   }
+  let security: ResolvedSecurity = { ...SAFE_REPORT, source: 'rules' };
+  try {
+    security = await resolveFor(ruleSecurity, insight?.phishing);
+  } catch (err) {
+    console.warn(`[security] 邮件 ${m.id} 合并安全等级失败，按安全处理`, (err as Error).message);
+  }
+  if (security.verdict !== 'safe') result.security = security.verdict;
+  if (security.source !== 'rules') result.securitySource = security.source;
+  if (insight) insight = guardInsight(insight, security.verdict);
   if (payload.analyzeOnly) return result;
 
   // 垃圾邮件里的新邮件只为了不漏掉验证码：不执行规则，也只推送验证码，免得垃圾邮件触发动作、刷屏

@@ -61,6 +61,7 @@ const baseInstructions = () =>
 - 先用 list_accounts 了解有哪些邮箱，再用 search_emails 检索，用 get_email / get_thread 读取正文。
 - search_emails 支持语法：from: to: subject: account: folder:(inbox|sent|...) is:unread is:starred has:attachment after:YYYY-MM-DD before:YYYY-MM-DD "短语" -排除词。
 - 启用 AI 分析后，邮件带有 insight（分类、优先级、摘要、验证码、金额、截止日期、物流单号、待办），可用 category:finance priority:high is:needs-reply has:code 过滤。分类：${CATEGORIES.join(' / ')}。
+- 安全检测：疑似钓鱼的邮件带 security 字段（等级和原因）；用 is:risky（可疑或危险）、is:dangerous、is:suspicious 过滤。
 - 标签：用户自己的细分（如“券商交易通知”），邮件的 labels 字段里列出；用 label:名称 过滤，名字有空格时加引号。
 - 等回复：list_waiting 列出用户发出后对方还没回复的会话，附带等了多久、对方平时多久回复。
 - 订阅：list_subscriptions 按发件人汇总营销邮件 / 邮件列表的数量和打开率，适合帮用户找出可以退订的订阅。
@@ -70,6 +71,7 @@ const baseInstructions = () =>
 - Call list_accounts to see the mailboxes, search_emails to search, and get_email / get_thread to read bodies.
 - search_emails syntax: from: to: subject: account: folder:(inbox|sent|...) is:unread is:starred has:attachment after:YYYY-MM-DD before:YYYY-MM-DD "phrase" -excluded.
 - With AI analysis enabled, emails carry an insight (category, priority, summary, verification codes, amounts, due dates, tracking numbers, to-dos); filter with category:finance priority:high is:needs-reply has:code. Categories: ${CATEGORIES.join(' / ')}.
+- Security checks: suspected phishing carries a security field (level and reasons); filter with is:risky (suspicious or dangerous), is:dangerous, is:suspicious.
 - Labels: the user's own finer groupings (e.g. "Broker trade notices"), listed in each email's labels field; filter with label:name (quote names with spaces).
 - Awaiting reply: list_waiting lists threads the user sent that haven't been answered yet, with how long they've waited and how quickly the recipient usually replies.
 - Subscriptions: list_subscriptions summarizes marketing mail / mailing lists by sender with counts and open rates, useful for finding subscriptions to unsubscribe from.
