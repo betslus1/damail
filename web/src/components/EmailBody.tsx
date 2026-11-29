@@ -81,22 +81,53 @@ export function EmailBody({ message }: { message: MessageDetail }) {
     roRef.current.observe(doc.body);
 
     clickCleanupRef.current?.();
-    const onClick = (e: MouseEvent) => {
+    const renderHighlightedUrl = (href: string) => {
+      const parts = splitUrlHighlight(href);
+      return (
+        <div
+          style={{
+            padding: '8px 10px',
+            borderRadius: token.borderRadius,
+            background: token.colorFillTertiary,
+            fontFamily: token.fontFamilyCode,
+            fontSize: 12,
+            wordBreak: 'break-all',
+            marginBottom: 10,
+          }}
+        >
+          <span>{parts.before}</span>
+          <span>{parts.sub}</span>
+          <strong
+            style={{
+              color: token.colorError,
+              background: token.colorErrorBg,
+              padding: '0 3px',
+              borderRadius: 3,
+            }}
+          >
+            {parts.main}
+          </strong>
+          <span>{parts.after}</span>
+        </div>
+      );
+    };
+
+    const handleLink = (e: MouseEvent) => {
       // 跨 iframe 边界不能用 instanceof Element，按 nodeType 判断元素节点
       const rawTarget = e.target as Node | null;
       const el = rawTarget?.nodeType === 1 ? (rawTarget as Element) : (rawTarget?.parentElement ?? null);
-      const anchor = el?.closest('a[href]');
+      const anchor = el?.closest('a[href], area[href]');
       if (!anchor) return;
       const rawHref = anchor.getAttribute('href')?.trim() ?? '';
       if (!rawHref) return;
+      const linkText = anchor.tagName.toLowerCase() === 'area' ? (anchor.getAttribute('alt') ?? '') : (anchor.textContent ?? '');
 
-      const info = checkLinkClick(rawHref, anchor.textContent ?? '', securityRef.current);
+      const info = checkLinkClick(rawHref, linkText, securityRef.current);
       if (!info) return;
 
       e.preventDefault();
       e.stopPropagation();
 
-      const parts = splitUrlHighlight(info.href);
       const reasons: string[] = [];
       if (info.isDangerousMail) reasons.push(t.security.linkConfirmDangerous);
       for (const flag of info.flags) {
@@ -115,31 +146,15 @@ export function EmailBody({ message }: { message: MessageDetail }) {
             <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
               {t.security.linkConfirmUrl}
             </Typography.Text>
-            <div
-              style={{
-                padding: '8px 10px',
-                borderRadius: token.borderRadius,
-                background: token.colorFillTertiary,
-                fontFamily: token.fontFamilyCode,
-                fontSize: 12,
-                wordBreak: 'break-all',
-                marginBottom: 10,
-              }}
-            >
-              <span>{parts.before}</span>
-              <span>{parts.sub}</span>
-              <strong
-                style={{
-                  color: token.colorError,
-                  background: token.colorErrorBg,
-                  padding: '0 3px',
-                  borderRadius: 3,
-                }}
-              >
-                {parts.main}
-              </strong>
-              <span>{parts.after}</span>
-            </div>
+            {renderHighlightedUrl(info.href)}
+            {info.target && (
+              <>
+                <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
+                  {t.security.linkConfirmTarget}
+                </Typography.Text>
+                {renderHighlightedUrl(info.target)}
+              </>
+            )}
             {reasons.length > 0 && (
               <>
                 <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
@@ -159,8 +174,16 @@ export function EmailBody({ message }: { message: MessageDetail }) {
         },
       });
     };
-    doc.addEventListener('click', onClick, true);
-    clickCleanupRef.current = () => doc.removeEventListener('click', onClick, true);
+    // 中键点击（auxclick button === 1）同样需要拦截确认
+    const onAuxClick = (e: MouseEvent) => {
+      if (e.button === 1) handleLink(e);
+    };
+    doc.addEventListener('click', handleLink, true);
+    doc.addEventListener('auxclick', onAuxClick, true);
+    clickCleanupRef.current = () => {
+      doc.removeEventListener('click', handleLink, true);
+      doc.removeEventListener('auxclick', onAuxClick, true);
+    };
   };
 
   const onShowImages = () => {

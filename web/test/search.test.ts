@@ -21,6 +21,8 @@ describe('normalizeQuery', () => {
   test('中文写法换成英文语法', () => {
     assert.equal(normalizeQuery(' 发件人:amazon  未读 分类:账单 发票 '), 'from:amazon is:unread category:finance 发票');
     assert.equal(normalizeQuery('优先级:高 需回复 有验证码 -广告'), 'priority:high is:needs-reply has:code -广告');
+    assert.equal(normalizeQuery('有风险 危险邮件 可疑邮件'), 'is:risky is:dangerous is:suspicious');
+    assert.equal(localizeQuery('is:risky -is:dangerous', 'zh'), '有风险 -危险邮件');
     assert.equal(normalizeQuery('文件夹：已发送 标签:"客户 A"'), 'folder:sent label:"客户 A"');
   });
 

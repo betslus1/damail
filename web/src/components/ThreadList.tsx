@@ -362,7 +362,7 @@ export function ThreadList({ view, accountId, folderId, inTrash, inJunk, q, sele
               {th.subject || t.threads.noSubject}
             </Typography.Text>
             <span className="thread-tags">
-              <InsightTags insight={th.insight} />
+              <InsightTags insight={th.insight} risk={th.risk} />
               <LabelTags labels={th.labels} />
               {multiAccount &&
                 th.accountIds.map((id) => {

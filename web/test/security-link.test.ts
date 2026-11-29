@@ -13,47 +13,102 @@ describe('securityLink', () => {
   });
 
   test('dangerous 邮件里的任意 http(s) 链接都拦截，非 http 链接不拦截', () => {
-    const sec = { verdict: 'dangerous' as const, score: 85, signals: [], links: [], auth: null };
+    const sec = { verdict: 'dangerous' as const, score: 85, signals: [], links: [], auth: null, source: 'rules' as const };
     const hit = checkLinkClick('https://example.org/help', 'Help', sec);
     assert.ok(hit);
+    assert.equal(hit.href, 'https://example.org/help');
+    assert.equal(hit.host, 'example.org');
+    assert.equal(hit.mainDomain, 'example.org');
+    assert.equal(hit.target, undefined);
     assert.equal(hit.isDangerousMail, true);
     assert.equal(checkLinkClick('mailto:test@example.org', 'Mail', sec), null);
   });
 
-  test('safe 邮件里普通链接放行，带服务端风险标记或文字与目标域名不符的链接拦截', () => {
-    const safe = { verdict: 'safe' as const, score: 0, signals: [], links: [], auth: null };
+  test('客户端不再自行计算 mismatch，也不拆包任意查询参数中的网址', () => {
+    const safe = { verdict: 'safe' as const, score: 0, signals: [], links: [], auth: null, source: 'rules' as const };
     assert.equal(checkLinkClick('https://docs.example.org/page', 'Docs', safe), null);
-    assert.equal(checkLinkClick('https://sub.example.org/page', 'www.example.org', safe), null);
+    // 即使文字像域名（例如 Next.js 或外部网址），服务端未标记时也不误拦
+    assert.equal(checkLinkClick('https://newsletter.example.org/click', 'Next.js', safe), null);
+    assert.equal(checkLinkClick('https://evil.example/login', 'https://www.paypal.com/signin', safe), null);
 
-    const mismatch = checkLinkClick('https://evil.example/login', 'https://www.paypal.com/signin', safe);
-    assert.ok(mismatch);
-    assert.deepEqual(mismatch.flags, ['mismatch']);
-    assert.equal(mismatch.shownHost, 'www.paypal.com');
+    // 攻击者附加 ?x=https://www.paypal.com 不会改变 href/host/mainDomain，也不会拆包去匹配 paypal.com
+    const spoofHref = 'https://evil.example/login?x=https://www.paypal.com';
+    const dangerous = { verdict: 'dangerous' as const, score: 90, signals: [], links: [], auth: null, source: 'rules' as const };
+    const hit = checkLinkClick(spoofHref, 'Sign in', dangerous);
+    assert.ok(hit);
+    assert.equal(hit.href, spoofHref);
+    assert.equal(hit.host, 'evil.example');
+    assert.equal(hit.mainDomain, 'evil.example');
+    assert.equal(hit.target, undefined);
 
-    const flagged = checkLinkClick('https://bucket.s3.us-east-1.amazonaws.com/login', 'Sign in', {
-      verdict: 'suspicious',
-      score: 35,
+    const onlyPaypalFlagged = {
+      verdict: 'suspicious' as const,
+      score: 40,
       signals: [],
-      links: [{ href: 'https://bucket.s3.us-east-1.amazonaws.com/login', host: 'bucket.s3.us-east-1.amazonaws.com', text: 'Sign in', flags: ['hosted'] }],
+      links: [{ href: 'https://www.paypal.com/', host: 'www.paypal.com', text: 'PayPal', flags: ['hosted' as const] }],
       auth: null,
-    });
-    assert.ok(flagged);
-    assert.deepEqual(flagged.flags, ['hosted']);
+      source: 'rules' as const,
+    };
+    assert.equal(checkLinkClick(spoofHref, 'PayPal', onlyPaypalFlagged), null);
   });
 
-  test('Outlook SafeLinks 拆出真实地址并命中服务端标记', () => {
+  test('按原始 href 匹配服务端标记并保留原始 href 与服务端 target', () => {
     const inner = 'https://bucket.s3.us-east-1.amazonaws.com/login';
     const wrapped = `https://nam01.safelinks.protection.outlook.com/?url=${encodeURIComponent(inner)}`;
-    const hit = checkLinkClick(wrapped, 'Sign in', {
+    const hit = checkLinkClick(wrapped, 'https://www.paypal.com/signin', {
       verdict: 'suspicious',
       score: 35,
       signals: [],
-      links: [{ href: inner, host: 'bucket.s3.us-east-1.amazonaws.com', text: 'Sign in', flags: ['hosted'] }],
+      links: [
+        {
+          href: wrapped,
+          target: inner,
+          host: 'bucket.s3.us-east-1.amazonaws.com',
+          text: 'https://www.paypal.com/signin',
+          flags: ['hosted', 'mismatch'],
+        },
+      ],
       auth: null,
+      source: 'rules',
     });
     assert.ok(hit);
-    assert.equal(hit.href, inner);
+    assert.equal(hit.href, wrapped);
+    assert.equal(hit.target, inner);
+    assert.equal(hit.host, 'bucket.s3.us-east-1.amazonaws.com');
+    assert.equal(hit.mainDomain, 'amazonaws.com');
+    assert.equal(hit.shownHost, 'www.paypal.com');
+    assert.deepEqual(hit.flags, ['hosted', 'mismatch']);
+  });
+
+  test('协议相对链接 // 补全为 https: 后匹配服务端记录', () => {
+    const resolved = 'https://bucket.s3.us-east-1.amazonaws.com/login';
+    const hit = checkLinkClick('//bucket.s3.us-east-1.amazonaws.com/login', 'Sign in', {
+      verdict: 'suspicious',
+      score: 35,
+      signals: [],
+      links: [{ href: resolved, host: 'bucket.s3.us-east-1.amazonaws.com', text: 'Sign in', flags: ['hosted'] }],
+      auth: null,
+      source: 'rules',
+    });
+    assert.ok(hit);
+    assert.equal(hit.href, resolved);
+    assert.equal(hit.host, 'bucket.s3.us-east-1.amazonaws.com');
     assert.deepEqual(hit.flags, ['hosted']);
+  });
+
+  test('超长链接按前 1000 字符匹配服务端记录但返回完整原始 href', () => {
+    const longHref = `https://evil.example/path?p=${'a'.repeat(1200)}`;
+    const hit = checkLinkClick(longHref, 'Click', {
+      verdict: 'suspicious',
+      score: 35,
+      signals: [],
+      links: [{ href: longHref.slice(0, 1000), host: 'evil.example', text: 'Click', flags: ['lookalike'] }],
+      auth: null,
+      source: 'rules',
+    });
+    assert.ok(hit);
+    assert.equal(hit.href, longHref);
+    assert.deepEqual(hit.flags, ['lookalike']);
   });
 
   test('splitUrlHighlight 高亮主域名且不被 @ userinfo 误导', () => {
@@ -69,20 +124,5 @@ describe('securityLink', () => {
       main: 'evil.example',
       after: '/login',
     });
-  });
-  test('点击跟踪链接里编码的目标地址能拆出来并命中服务端标记', () => {
-    const target = 'https://us-east-1-0a1b2c3d4e5f.s3.us-east-1.amazonaws.com/7f3e9c1d2b4a';
-    const tracked = `https://abc123.r.us-east-1.awstrack.me/L0/${target.replace(/\//g, '%2F')}/1/0100-abcd/sig=473`;
-    const security = {
-      verdict: 'suspicious' as const,
-      score: 40,
-      signals: [],
-      links: [{ href: target, host: 'us-east-1-0a1b2c3d4e5f.s3.us-east-1.amazonaws.com', text: target, flags: ['hosted' as const] }],
-      auth: null,
-    };
-    const info = checkLinkClick(tracked, target, security);
-    assert.ok(info);
-    assert.equal(info.href, target);
-    assert.deepEqual(info.flags, ['hosted']);
   });
 });

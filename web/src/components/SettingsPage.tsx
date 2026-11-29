@@ -42,3 +42,20 @@ export function SettingsPage({
     </Flex>
   );
 }
+
+/** 设置行：左边标题和说明，右边控件；窄屏上下排。放在 className="setting-rows" 的容器里 */
+export function SettingRow({ title, desc, children }: { title: ReactNode; desc?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="setting-row">
+      <div>
+        <Typography.Text strong>{title}</Typography.Text>
+        {desc && (
+          <Typography.Paragraph type="secondary" style={{ fontSize: 12, margin: '2px 0 0' }}>
+            {desc}
+          </Typography.Paragraph>
+        )}
+      </div>
+      <div style={{ minWidth: 0 }}>{children}</div>
+    </div>
+  );
+}

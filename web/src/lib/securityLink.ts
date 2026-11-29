@@ -26,35 +26,9 @@ export function baseDomain(host: string): string {
   return SECOND_LEVEL.has(last2) ? parts.slice(-3).join('.') : last2;
 }
 
-const under = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
-
-/** 拆出跳转、点击跟踪里真正的目标地址，规则和服务端 lib/phishing.ts 的 unwrap 一致 */
-function unwrapUrl(url: URL, depth = 0): URL {
-  if (depth > 2) return url;
-  try {
-    const h = url.hostname.toLowerCase();
-    let inner: string | null = null;
-    if (under(h, 'safelinks.protection.outlook.com')) inner = url.searchParams.get('url');
-    else if ((h === 'www.google.com' || h === 'google.com') && url.pathname === '/url') inner = url.searchParams.get('q') ?? url.searchParams.get('url');
-    else {
-      const encoded = /https?(?::|%3A)%2F%2F[^&/?#\s]+/i.exec(url.pathname + url.search)?.[0];
-      if (encoded) inner = decodeURIComponent(encoded);
-      else
-        for (const v of url.searchParams.values())
-          if (/^https?:\/\/[^\s]+$/i.test(v)) {
-            inner = v;
-            break;
-          }
-    }
-    if (inner && /^https?:\/\//i.test(inner)) return unwrapUrl(new URL(inner), depth + 1);
-  } catch {
-    // 拆不出来就按原地址算
-  }
-  return url;
-}
-
 export type LinkInterceptInfo = {
   href: string;
+  target?: string;
   host: string;
   mainDomain: string;
   flags: SecurityLinkFlag[];
@@ -65,35 +39,43 @@ export type LinkInterceptInfo = {
 /**
  * 判断点击邮件里的链接是否需要弹窗确认：
  * 1. 邮件本身判为 dangerous
- * 2. 该链接在服务端 security.links 里带风险标记
- * 3. 链接文字看起来是网址，且主域名和实际 href 的主域名不同
+ * 2. 该链接在服务端 security.links 里带风险标记（包括服务端已考虑跟踪器/官方豁免的 mismatch）
  */
 export function checkLinkClick(rawHref: string, linkText: string, security: MessageSecurity | null | undefined): LinkInterceptInfo | null {
+  const trimmed = rawHref.trim();
+  const normalized = trimmed.startsWith('//') ? `https:${trimmed}` : trimmed;
   let parsed: URL;
   try {
-    parsed = new URL(rawHref);
+    parsed = new URL(normalized);
   } catch {
     return null;
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
 
-  const unwrapped = unwrapUrl(parsed);
-  const host = unwrapped.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  const mainDomain = baseDomain(host);
-
-  const candidates = new Set([parsed.href.slice(0, 1000), unwrapped.href.slice(0, 1000)]);
-  const matched = security?.links.find((l) => candidates.has(l.href));
+  const key = parsed.href.slice(0, 1000);
+  const matched = security?.links.find((l) => l.href === key);
   const flags: SecurityLinkFlag[] = matched ? [...matched.flags] : [];
-
-  const text = linkText.replace(/\s+/g, ' ').trim();
-  const shownHost = SHOWN_URL.exec(text)?.[1]?.toLowerCase() ?? null;
-  const textMismatch = Boolean(shownHost && baseDomain(shownHost) !== mainDomain);
-  if (textMismatch && !flags.includes('mismatch')) flags.push('mismatch');
 
   const isDangerousMail = security?.verdict === 'dangerous';
   if (!isDangerousMail && !flags.length) return null;
 
-  return { href: unwrapped.href, host, mainDomain, flags, shownHost, isDangerousMail };
+  const parsedHost = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const host = (matched?.host || parsedHost).toLowerCase().replace(/^\[|\]$/g, '');
+  const mainDomain = baseDomain(host);
+
+  // 仅用于 mismatch 弹窗展示链接文字里显示的域名，不作为客户端拦截依据
+  const text = linkText.replace(/\s+/g, ' ').trim();
+  const shownHost = SHOWN_URL.exec(text)?.[1]?.toLowerCase() ?? null;
+
+  return {
+    href: parsed.href,
+    ...(matched?.target ? { target: matched.target } : {}),
+    host,
+    mainDomain,
+    flags,
+    shownHost,
+    isDangerousMail,
+  };
 }
 
 /** 把完整 URL 拆成「前缀 + 子域名 + 主域名 + 后续路径」，方便弹窗里加粗高亮主域名 */

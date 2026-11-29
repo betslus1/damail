@@ -1,9 +1,9 @@
-import { BulbOutlined } from '@ant-design/icons';
-import { Flex, Tag, Tooltip, Typography, theme } from 'antd';
-import type { MouseEvent } from 'react';
+import { BulbOutlined, ReloadOutlined } from '@ant-design/icons';
+import { App, Button, Flex, Tag, Tooltip, Typography, theme } from 'antd';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { categoryQuery, NEEDS_REPLY_Q } from '../lib/search';
-import type { Category, Insight, InsightBrief } from '../api';
+import { api, type Category, type Insight, type InsightBrief } from '../api';
 import { intlLocale, pickText, t } from '../i18n';
 
 const CATEGORY_COLORS = {
@@ -67,6 +67,7 @@ export const INSIGHT_LINK = {
   important: '/mail?view=important',
   needsReply: `/mail?view=inbox&q=${encodeURIComponent(NEEDS_REPLY_Q)}`,
   category: (c: string) => `/mail?view=all&q=${encodeURIComponent(categoryQuery(c))}`,
+  risky: '/mail?view=risky',
 };
 
 /** 标签点击：不触发外层（列表行会打开会话），跳到筛选结果 */
@@ -83,14 +84,21 @@ function useTagLink() {
 }
 
 /** 列表里的分类标签：高优先级和需回复额外标出，营销/通知这类低价值分类不显示，避免满屏标签；点标签筛出同类邮件 */
-export function InsightTags({ insight }: { insight: InsightBrief | null }) {
+export function InsightTags({ insight, risk }: { insight: InsightBrief | null; risk?: 'suspicious' | 'dangerous' }) {
   const link = useTagLink();
-  if (!insight) return null;
+  const style = { marginInlineEnd: 0, fontSize: 11 };
+  // 安全检测的风险标签放最前面；点击去风险邮件列表
+  const riskTag = risk && (
+    <Tag color={risk === 'dangerous' ? 'red' : 'orange'} style={style} {...link(INSIGHT_LINK.risky, t.insight.viewRisky)}>
+      {risk === 'dangerous' ? t.insight.riskDangerous : t.insight.riskSuspicious}
+    </Tag>
+  );
+  if (!insight) return riskTag || null;
   const meta = CATEGORY_META[insight.category];
   const quiet = ['notification', 'marketing', 'spam', 'social'].includes(insight.category);
-  const style = { marginInlineEnd: 0, fontSize: 11 };
   return (
     <>
+      {riskTag}
       {insight.priority === 'high' && (
         <Tag color="red" style={style} {...link(INSIGHT_LINK.important, t.insight.viewImportant)}>
           {t.insight.important}
@@ -122,7 +130,48 @@ function money(a: Insight['extracted']['amounts'][number]) {
 }
 
 /** linkable：标签可以点击筛出同类邮件（读信时用；模型测试结果里不用） */
-export function InsightCard({ insight, linkable = false }: { insight: Insight; linkable?: boolean }) {
+const REANALYZE_TIMEOUT_MS = 90_000;
+
+/**
+ * 重新分析一封邮件：接口只把任务排进队列，分析完成后事件流会刷新邮件详情；
+ * 摘要的生成时间变了就算完成，超时还没变就提示稍后再看
+ */
+export function useReanalyze(messageId: number, insightCreatedAt: string | undefined) {
+  const { message } = App.useApp();
+  // 点击时摘要的生成时间；null 表示没有在分析
+  const [since, setSince] = useState<string | null>(null);
+  useEffect(() => {
+    if (since !== null && insightCreatedAt !== since) setSince(null);
+  }, [since, insightCreatedAt]);
+  useEffect(() => {
+    if (since === null) return;
+    const timer = setTimeout(() => {
+      setSince(null);
+      message.info(t.insight.reanalyzeSlow);
+    }, REANALYZE_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [since, message]);
+  const start = async () => {
+    try {
+      await api(`/api/v1/messages/${messageId}/reanalyze`, { method: 'POST' });
+      setSince(insightCreatedAt ?? '');
+    } catch (e) {
+      message.error((e as Error).message);
+    }
+  };
+  return { running: since !== null, start };
+}
+
+export function InsightCard({
+  insight,
+  linkable = false,
+  reanalyze,
+}: {
+  insight: Insight;
+  linkable?: boolean;
+  /** 传入时摘要右上角显示「重新分析」 */
+  reanalyze?: { running: boolean; start: () => void };
+}) {
   const { token } = theme.useToken();
   const tagLink = useTagLink();
   const link = (to: string, title: string) => (linkable ? tagLink(to, title) : {});
@@ -188,6 +237,13 @@ export function InsightCard({ insight, linkable = false }: { insight: Insight; l
             {insight.model}
           </Typography.Text>
         </Tooltip>
+        {reanalyze && (
+          <Tooltip title={t.insight.reanalyzeTip}>
+            <Button size="small" type="text" icon={<ReloadOutlined />} loading={reanalyze.running} onClick={reanalyze.start} style={{ fontSize: 12 }}>
+              {reanalyze.running ? t.insight.reanalyzing : t.insight.reanalyze}
+            </Button>
+          </Tooltip>
+        )}
       </Flex>
       {insight.summary && <Typography.Paragraph style={{ marginBottom: rows.length ? 6 : 0 }}>{insight.summary}</Typography.Paragraph>}
       {rows.map(([label, value]) => (
