@@ -206,4 +206,17 @@ const en: typeof zh = {
   },
 };
 
-export default { zh, en };
+const ru: typeof zh = {
+  ...en,
+  sections: { home: 'Главная', mail: 'Почта', drafts: 'Черновики', subscriptions: 'Рассылки', contacts: 'Контакты', reports: 'Отчёты', stats: 'Статистика', ai: 'ИИ', audit: 'Аудит', settings: 'Настройки' },
+  railShort: { subscriptions: 'Рассылки', contacts: 'Люди', assistant: 'Помощник' }, shortCount: (n: number) => n >= 10000 ? `${Math.floor(n / 100) / 10} тыс.` : String(n),
+  accountStatus: { idle: 'ОК', syncing: 'Синхронизация', connecting: 'Подключение', error: 'Ошибка', disabled: 'Отключён' },
+  unreadCount: (n: number) => `Непрочитанных: ${n}`, totalCount: (n: number) => `Всего: ${n}`,
+  mail: { inbox: 'Входящие', important: 'Важное', waiting: 'Ожидают ответа', followUpsDue: (n: number) => `Напоминаний: ${n}`, waitingHint: 'Отправленные письма, на которые ещё не ответили', unread: 'Непрочитанные', starred: 'Избранное', sent: 'Отправленные', junk: 'Спам', all: 'Вся почта', categories: 'Категории', labels: 'Метки', accounts: 'Аккаунты' },
+  ai: { analysis: 'Анализ', models: 'Модели', mailAnalysis: 'Анализ почты', labels: 'Категории и метки', prompts: 'Промпты', automation: 'Автоматизация', channels: 'Каналы уведомлений', rules: 'Правила входящих', usage: 'Использование', requests: 'Запросы', stats: 'Статистика ИИ' },
+  settings: { basic: 'Общие', appearance: 'Внешний вид', language: 'Язык', mailAccess: 'Почтовые аккаунты', accounts: 'Аккаунты', oauthApps: 'Приложения OAuth', proxies: 'Прокси', openApi: 'Открытый API', mcp: 'Подключение', apiKey: 'Ключи API', oauthSettings: 'Настройки OAuth', oauthGrants: 'Разрешения OAuth', aboutGroup: 'О программе', about: 'О DaMail', changelog: 'История изменений' },
+  pendingApproval: (n: number) => `Ожидают подтверждения: ${n}`, mainNav: 'Главное меню', backHome: 'DaMail · На главную', compose: 'Написать', expandMenu: 'Развернуть меню', collapseMenu: 'Свернуть меню', assistant: 'Ассистент', assistantTitle: 'ИИ-ассистент', admin: (name: string) => `${name} · Администратор`, accountSettings: 'Настройки аккаунта', logout: 'Выйти', accountMenu: (name: string) => `Вы вошли как ${name}. Открыть меню аккаунта`, resizeMenu: 'Изменить ширину меню', resizeHint: 'Перетащите для изменения ширины, дважды нажмите для сброса', localeSaveFailed: 'Не удалось сохранить язык в аккаунте; настройка действует только на этом устройстве', versionItem: (v: string) => `DaMail ${v} · История изменений`,
+  navCtx: { open: 'Открыть', onlyUnread: 'Только непрочитанные', markAllRead: 'Отметить всё прочитанным', markAllReadTitle: (name: string, n?: number) => n ? `Отметить письма (${n}) в «${name}» прочитанными?` : `Отметить все письма в «${name}» прочитанными?`, markAllReadContent: 'Изменения синхронизируются с почтовым сервером.', markedAllRead: (n: number) => n ? `Отмечено прочитанными: ${n}` : 'Нет непрочитанных писем', editLabel: 'Изменить метку', hideLabel: 'Скрыть из меню', labelHidden: (name: string) => `Метка «${name}» скрыта. Её можно вернуть в разделе «Категории и метки»`, manageLabels: 'Управление категориями и метками', syncNow: 'Синхронизировать', syncStarted: 'Синхронизация запущена', mailboxSettings: 'Настройки почтового ящика' },
+};
+
+export default { zh, en, ru };

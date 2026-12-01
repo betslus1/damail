@@ -118,4 +118,13 @@ const en: typeof zh = {
   },
 };
 
-export default { zh, en };
+const ru: typeof zh = {
+  ...en,
+  ok: 'ОК', cancel: 'Отмена', save: 'Сохранить', saved: 'Сохранено', delete: 'Удалить', deleted: 'Удалено', edit: 'Изменить', add: 'Добавить', create: 'Создать', close: 'Закрыть', copy: 'Копировать', copied: 'Скопировано', refresh: 'Обновить', retry: 'Повторить', search: 'Поиск', more: 'Ещё', all: 'Все', none: 'Нет', enabled: 'Включено', disabled: 'Выключено', enable: 'Включить', disable: 'Выключить', back: 'Назад', loading: 'Загрузка…', never: 'Никогда', unknown: 'Неизвестно',
+  confirmDelete: 'Удалить?', operationFailed: 'Не удалось выполнить операцию', requestFailed: (status: number) => `Ошибка запроса (${status})`, uploadFailed: (status: number) => `Ошибка загрузки (${status})`,
+  date: { yesterdayAt: (time: string) => `Вчера в ${time}`, today: 'Сегодня', tomorrow: 'Завтра', monthDay: 'D MMM', yearMonthDay: 'D MMM YYYY', full: 'D MMM YYYY HH:mm', short: 'DD.MM.YYYY' },
+  greeting: { lateNight: 'Доброй ночи', morning: 'Доброе утро', noon: 'Добрый день', afternoon: 'Добрый день', evening: 'Добрый вечер' },
+  folders: { inbox: 'Входящие', sent: 'Отправленные', drafts: 'Черновики', trash: 'Корзина', junk: 'Спам', archive: 'Архив', all: 'Вся почта', flagged: 'Избранное' },
+};
+
+export default { zh, en, ru };

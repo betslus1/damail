@@ -52,4 +52,11 @@ const en: typeof zh = {
   reset: 'Reset to defaults',
 };
 
-export default { zh, en };
+const ru: typeof zh = {
+  ...en, modes: { system: 'Системная', light: 'Светлая', dark: 'Тёмная' },
+  accents: { blue: 'Синий', indigo: 'Индиго', purple: 'Фиолетовый', pink: 'Розовый', orange: 'Оранжевый', green: 'Зелёный', cyan: 'Бирюзовый', slate: 'Серый' },
+  customColor: 'Свой', customColorPick: 'Выбрать цвет', radius: { none: 'Нет', small: 'Малый', medium: 'Обычный', large: 'Большой' }, border: { soft: 'Лёгкие', normal: 'Обычные', strong: 'Выраженные' }, size: { small: 'Малый', middle: 'Обычный', large: 'Большой' },
+  title: 'Внешний вид', description: 'Светлая или тёмная тема, цвет акцента, размер компонентов, скругление и границы. Изменения применяются сразу.', mode: 'Тема', accent: 'Цвет акцента', componentSize: 'Размер компонентов', radiusLabel: 'Скругление углов', borderLabel: 'Границы', glass: 'Эффект стекла', glassHint: 'Полупрозрачные меню с размытием. Отключите для непрозрачных панелей', motion: 'Анимации', motionHint: 'Переходы страниц, панелей и диалогов', previewPrimary: 'Основная', previewDefault: 'Вторичная', previewTag: 'Метка', previewLink: 'Ссылка', localOnly: 'Сохраняется только в этом браузере.', reset: 'Сбросить настройки',
+};
+
+export default { zh, en, ru };
