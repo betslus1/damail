@@ -62,4 +62,6 @@ const en: typeof zh = {
   },
 };
 
-export default { zh, en };
+const ru: typeof zh = { ...en, unanalyzed: 'Не проанализировано', defaultTranslateLanguage: 'Русский', errors: { channelMissing: 'Выбранный канал больше не существует. Выберите модель заново', baseUrlRequired: 'Введите базовый URL API', connectFailed: (msg: string) => `Не удалось подключиться к API ИИ: ${msg}`, modelsFailed: (status: number, text: string) => `Не удалось получить модели (${status}): ${text}`, modelsNotJson: 'Список моделей не в формате JSON; возможно, API не поддерживает /models', noModels: 'Провайдер не вернул модели', noApiKey: 'Ключ API не настроен', invalidKey: 'Недействительный ключ API', forbidden: (msg: string) => `Доступ запрещён: ${msg}`, modelNotFound: (msg: string) => `Модель не найдена: ${msg}`, badRequest: (msg: string) => `Недопустимый запрос: ${msg}`, rateLimited: 'Достигнут лимит запросов API ИИ. Повторим позже', apiError: (status: number | string | undefined, msg: string) => `Ошибка API ИИ ${status ?? ''}: ${msg}`, refusedEmail: 'Модель отказалась обрабатывать письмо', refused: 'Модель отказалась выполнять запрос', truncated: 'Ответ обрезан (max_tokens)', unparsable: 'Не удалось разобрать ответ модели', noContent: 'API ИИ вернул пустой ответ', notJson: (raw: string) => `Ответ модели не в формате JSON: ${raw}`, badShape: (msg: string | undefined) => `Неверный формат ответа модели: ${msg ?? ''}`, disabled: 'ИИ отключён', emptyResponse: 'Модель вернула пустой ответ' } };
+
+export default { zh, en, ru };

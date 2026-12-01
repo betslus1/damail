@@ -36,4 +36,6 @@ const en: typeof zh = {
   },
 };
 
-export default { zh, en };
+const ru: typeof zh = { ...en, invalidParams: 'Недопустимые параметры', mailServerFailed: (reason: string) => `Ошибка почтового сервера: ${reason}`, apiKeyMissingScope: (scope: string) => `У ключа API нет права ${scope}`, missingScope: (scope: string) => `Нет права ${scope}`, auth: { passwordMin: 'Пароль должен содержать не менее 8 символов', currentPasswordRequired: 'Введите текущий пароль', usernameRequired: 'Имя пользователя не может быть пустым', newPasswordMin: 'Новый пароль должен содержать не менее 8 символов', alreadySetup: 'Первоначальная настройка уже выполнена', tooManyAttempts: 'Слишком много попыток. Повторите через 10 минут', wrongCredentials: 'Неверное имя пользователя или пароль', wrongCurrentPassword: 'Неверный текущий пароль', usernameTaken: 'Это имя пользователя уже занято', unsupportedLocale: 'Язык не поддерживается' } };
+
+export default { zh, en, ru };

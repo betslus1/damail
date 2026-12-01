@@ -420,6 +420,9 @@ for (const item of BUILTIN_PROMPTS) {
     case 'classify':
       text = text.replace('one English sentence', 'one Russian sentence').replace('action_items in English', 'action_items in Russian');
       break;
+    case 'reply':
+      text += '\nUse Russian for the reply unless the requested language or original message calls for another language.';
+      break;
     case 'search.plan':
       text = text.replace('Include Chinese and English variants', 'Include Russian, Chinese and English variants').replace('Write intent in English', 'Write intent in Russian');
       break;

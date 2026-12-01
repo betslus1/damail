@@ -14,6 +14,16 @@ import { useLocale } from './i18n';
 import { BORDER_TOKENS, RADIUS, useAccent, useBorder, useComponentSize, useDarkMode, useMotion, useRadius } from './lib/theme';
 import './styles.css';
 
+const ruX: typeof enUSX = {
+  locale: 'ru',
+  Conversations: { create: 'Новый чат' },
+  Sender: { stopLoading: 'Остановить', speechRecording: 'Запись речи' },
+  Actions: { feedbackLike: 'Нравится', feedbackDislike: 'Не нравится', audio: 'Воспроизвести', audioRunning: 'Воспроизведение', audioError: 'Ошибка воспроизведения', audioLoading: 'Загрузка аудио' },
+  Bubble: { editableOk: 'ОК', editableCancel: 'Отмена' },
+  Mermaid: { zoomIn: 'Увеличить', zoomOut: 'Уменьшить', zoomReset: 'Сбросить масштаб', download: 'Скачать', code: 'Код', image: 'Изображение' },
+  Folder: { selectFile: 'Выберите файл', loadError: 'Ошибка загрузки файла', noService: 'Сервис файлов не настроен', loadFailed: 'Не удалось загрузить файл' },
+};
+
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 10_000 } },
 });
@@ -29,7 +39,7 @@ function Root() {
   return (
     // XProvider 是 antd ConfigProvider 的扩展，额外带上 Ant Design X 组件的文案（如「停止请求」）
     <XProvider
-      locale={locale === 'zh-CN' ? { ...zhCN, ...zhCNX } : locale === 'ru' ? { ...ruRU, ...enUSX } : { ...enUS, ...enUSX }}
+      locale={locale === 'zh-CN' ? { ...zhCN, ...zhCNX } : locale === 'ru' ? { ...ruRU, ...ruX } : { ...enUS, ...enUSX }}
       // 标签统一带边框（antd 6 默认是无边框的 filled），成组的标签由外层 Flex / Space 留间距
       tag={{ variant: 'outlined' }}
       componentSize={componentSize}

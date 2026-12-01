@@ -87,11 +87,24 @@ describe('取用', () => {
   });
 });
 
+describe('Russian locale', () => {
+  test('locale normalization and Russian AI output', () => {
+    assert.equal(i18n.normalizeLocale('ru-RU'), 'ru');
+    assert.equal(i18n.intlLocale('ru'), 'ru-RU');
+    assert.equal(catalog.categoryName('finance', 'ru'), 'Финансы');
+    assert.match(catalog.prompt('classify', {}, 'ru'), /in Russian/);
+    assert.match(catalog.prompt('report.summary', {}, 'ru'), /in Russian/);
+    assert.equal(i18n.withLocale('ru', () => i18n.L('中', 'English', 'Русский')), 'Русский');
+    assert.equal(i18n.withLocale('ru', () => i18n.L('中', 'English')), 'English');
+  });
+});
+
 describe('assistant preferences', () => {
   test('response language follows the interface, the question, or the selected language', async () => {
     const { assistantResponseLanguage, withAssistantInstructions } = await import('../src/catalog/assistant-preferences.js');
     assert.equal(assistantResponseLanguage('', 'en'), 'English');
     assert.equal(assistantResponseLanguage('', 'zh-CN'), '简体中文');
+    assert.equal(assistantResponseLanguage('', 'ru'), 'Русский');
     assert.equal(assistantResponseLanguage('Русский', 'en'), 'Русский');
     assert.match(assistantResponseLanguage('auto', 'en'), /latest request/);
     const system = catalog.prompt('assistant', { responseLanguage: 'Русский' }, 'en');
