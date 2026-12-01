@@ -174,8 +174,8 @@ export async function followUpsFor(list: { accountId: number; messageId: string 
 
 async function sentMessage(scope: Scope, id: number) {
   const [m] = await db.select().from(messages).where(eq(messages.id, id));
-  if (!m || !inScope(scope, m.accountId)) throw new ActionError(L('邮件不存在', 'Message not found'), 404);
-  if (!m.messageId) throw new ActionError(L('这封邮件没有 Message-ID，无法跟踪回复', 'This message has no Message-ID, so replies cannot be tracked'));
+  if (!m || !inScope(scope, m.accountId)) throw new ActionError(L('邮件不存在', 'Message not found', "Письмо не найдено"), 404);
+  if (!m.messageId) throw new ActionError(L('这封邮件没有 Message-ID，无法跟踪回复', 'This message has no Message-ID, so replies cannot be tracked', "У письма нет Message-ID; невозможно отслеживать ответы"));
   return m;
 }
 
@@ -184,8 +184,8 @@ export async function setFollowUp(scope: Scope, id: number, input: { dueAt?: Dat
   const m = await sentMessage(scope, id);
   if (!input.done) {
     const due = input.dueAt?.getTime() ?? NaN;
-    if (!Number.isFinite(due) || due <= Date.now()) throw new ActionError(L('提醒时间要晚于现在', 'The reminder time must be in the future'));
-    if (due > Date.now() + MAX_REMIND_DAYS * DAY) throw new ActionError(L('提醒最多只能设在一年以内', 'Reminders can be set at most one year ahead'));
+    if (!Number.isFinite(due) || due <= Date.now()) throw new ActionError(L('提醒时间要晚于现在', 'The reminder time must be in the future', "Время напоминания должно быть в будущем"));
+    if (due > Date.now() + MAX_REMIND_DAYS * DAY) throw new ActionError(L('提醒最多只能设在一年以内', 'Reminders can be set at most one year ahead', "Напоминание можно установить не более чем на год вперёд"));
   }
   const values = {
     subject: m.subject,
@@ -246,7 +246,7 @@ const names = (to: Address[]) => {
   const sep = L('、', ', ');
   return list.length > 2
     ? L(`${list.slice(0, 2).join(sep)} 等 ${list.length} 人`, `${list.slice(0, 2).join(sep)} and ${list.length - 2} more`)
-    : list.join(sep) || L('对方', 'The recipient');
+    : list.join(sep) || L('对方', 'The recipient', "Получатель");
 };
 
 async function tick() {
@@ -272,7 +272,7 @@ async function tick() {
       .from(messages)
       .where(and(eq(messages.accountId, f.accountId), eq(messages.messageId, f.messageId)))
       .limit(1);
-    const lines = [L(`${names(f.to)} 还没有回复`, `${names(f.to)} has not replied yet`)];
+    const lines = [L(`${names(f.to)} 还没有回复`, `${names(f.to)} has not replied yet`, `Нет ответа от ${names(f.to)}`)];
     if (m)
       lines.push(
         L(
@@ -281,7 +281,7 @@ async function tick() {
         ),
       );
     await emitEvent('followup.due', {
-      title: L(`跟进提醒：${f.subject || '(无主题)'}`, `Follow-up: ${f.subject || '(no subject)'}`),
+      title: L(`跟进提醒：${f.subject || '(无主题)'}`, `Follow-up: ${f.subject || '(no subject)'}`, `Напоминание: ${f.subject || '(без темы)'}`),
       body: lines.join('\n'),
       url: appUrl(m ? `/mail?view=waiting&thread=${encodeURIComponent(m.threadId)}` : '/mail?view=waiting'),
       data: { followUpId: f.id, accountId: f.accountId, subject: f.subject, to: f.to },

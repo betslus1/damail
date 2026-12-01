@@ -78,8 +78,8 @@ const WEEKDAYS = () =>
 const md = (d: Date) => L(`${d.getMonth() + 1}月${d.getDate()}日`, d.toLocaleDateString(intlLocale(), { month: 'short', day: 'numeric' }));
 
 function titleOf(kind: ReportKind, start: Date, end: Date) {
-  if (kind === 'daily') return `${L('日报', 'Daily report')} · ${md(start)} ${WEEKDAYS()[start.getDay()]}`;
-  return `${L('周报', 'Weekly report')} · ${md(start)} – ${md(addDays(end, -1))}`;
+  if (kind === 'daily') return `${L('日报', 'Daily report', "Дневной отчёт")} · ${md(start)} ${WEEKDAYS()[start.getDay()]}`;
+  return `${L('周报', 'Weekly report', "Недельный отчёт")} · ${md(start)} – ${md(addDays(end, -1))}`;
 }
 
 // ---- 统计 ----
@@ -141,8 +141,8 @@ type ItemRow = {
 const toItem = (r: ItemRow): ReportItem => ({
   id: Number(r.id),
   threadId: r.thread_id,
-  subject: r.subject || L('(无主题)', '(no subject)'),
-  from: r.from_name || r.from_address || L('(未知)', '(unknown)'),
+  subject: r.subject || L('(无主题)', '(no subject)', "(без темы)"),
+  from: r.from_name || r.from_address || L('(未知)', '(unknown)', "(неизвестно)"),
   summary: r.summary,
   date: new Date(r.date).toISOString(),
   accountId: r.account_id,
@@ -302,6 +302,7 @@ function noticeBody(r: Report) {
     L(
       `收到 ${d.received} 封，发出 ${d.sent} 封，重要 ${d.important.length}，待回复 ${d.needsReply.length}`,
       `Received ${d.received}, sent ${d.sent}, important ${d.important.length}, needs reply ${d.needsReply.length}`,
+      `Получено: ${d.received}, отправлено: ${d.sent}, важных: ${d.important.length}, требуют ответа: ${d.needsReply.length}`,
     ),
   ];
   if (r.summary) lines.push('', r.summary.length > 600 ? `${r.summary.slice(0, 600)}…` : r.summary);
@@ -318,9 +319,9 @@ const inflight = new Set<string>();
 export async function generateReport(kind: ReportKind, anchor?: Date, opts: { notify?: boolean } = {}) {
   const now = new Date();
   const { start, end } = periodOf(kind, anchor ?? new Date(now.getTime() - (kind === 'daily' ? DAY : 7 * DAY)));
-  if (start > now) throw new Error(L('这个周期还没开始', 'This period has not started yet'));
+  if (start > now) throw new Error(L('这个周期还没开始', 'This period has not started yet', "Период ещё не начался"));
   const key = `${kind}:${start.toISOString()}`;
-  if (inflight.has(key)) throw new Error(L('报告正在生成，请稍候', 'This report is already being generated; please wait'));
+  if (inflight.has(key)) throw new Error(L('报告正在生成，请稍候', 'This report is already being generated; please wait', "Отчёт уже создаётся"));
   inflight.add(key);
   try {
     const until = end < now ? end : now;
@@ -329,7 +330,7 @@ export async function generateReport(kind: ReportKind, anchor?: Date, opts: { no
     const title =
       titleOf(kind, start, end) +
       (until < end
-        ? L('（截至 {t}）', ' (as of {t})').replace('{t}', `${String(until.getHours()).padStart(2, '0')}:${String(until.getMinutes()).padStart(2, '0')}`)
+        ? L('（截至 {t}）', ' (as of {t})', " (на {t})").replace('{t}', `${String(until.getHours()).padStart(2, '0')}:${String(until.getMinutes()).padStart(2, '0')}`)
         : '');
     const { summary, summaryError } = await writeSummary(kind, title, data);
     const existed = await db.query.reports.findFirst({ where: and(eq(reports.kind, kind), eq(reports.periodStart, start)), columns: { id: true } });

@@ -106,27 +106,27 @@ type ToolName = keyof typeof tools;
 function toolLabel(name: string, input: Record<string, unknown>) {
   switch (name) {
     case 'search_emails':
-      return `${L('搜索邮件', 'Search mail')}${input.query ? `${L('：', ': ')}${String(input.query)}` : ''}`;
+      return `${L('搜索邮件', 'Search mail', "Поиск почты")}${input.query ? `${L('：', ': ')}${String(input.query)}` : ''}`;
     case 'get_email':
-      return L(`读取邮件 #${String(input.id)}`, `Read email #${String(input.id)}`);
+      return L(`读取邮件 #${String(input.id)}`, `Read email #${String(input.id)}`, `Чтение письма №${String(input.id)}`);
     case 'get_thread':
-      return L('读取会话', 'Read conversation');
+      return L('读取会话', 'Read conversation', "Чтение диалога");
     case 'list_accounts':
-      return L('查看邮箱账户', 'View mailboxes');
+      return L('查看邮箱账户', 'View mailboxes', "Просмотр почтовых ящиков");
     case 'get_stats':
-      return L('查看概况', 'View overview');
+      return L('查看概况', 'View overview', "Просмотр обзора");
     case 'get_analytics':
-      return L(`统计最近 ${String(input.days)} 天`, `Stats for the last ${String(input.days)} days`);
+      return L(`统计最近 ${String(input.days)} 天`, `Stats for the last ${String(input.days)} days`, `Статистика за ${String(input.days)} дн.`);
     case 'get_report':
-      return input.kind === 'weekly' ? L('查看周报', 'View weekly report') : L('查看日报', 'View daily report');
+      return input.kind === 'weekly' ? L('查看周报', 'View weekly report', "Просмотр недельного отчёта") : L('查看日报', 'View daily report', "Просмотр дневного отчёта");
     case 'list_drafts':
-      return L('查看草稿', 'View drafts');
+      return L('查看草稿', 'View drafts', "Просмотр черновиков");
     case 'draft_email':
       return input.mode === 'new'
-        ? L('起草新邮件', 'Draft new email')
+        ? L('起草新邮件', 'Draft new email', "Создание письма")
         : input.mode === 'forward'
-          ? L('起草转发', 'Draft forward')
-          : L('起草回复', 'Draft reply');
+          ? L('起草转发', 'Draft forward', "Подготовка пересылки")
+          : L('起草回复', 'Draft reply', "Подготовка ответа");
     default:
       return name;
   }
@@ -171,7 +171,7 @@ async function runTool(auth: AuthContext, name: ToolName, input: unknown): Promi
       const a = tools.search_emails.schema.parse(input);
       const res = await searchMessages({ scope, q: a.query, limit: a.limit ?? 15 });
       return {
-        summary: L(`找到 ${res.items.length}${res.nextCursor ? '+' : ''} 封`, `Found ${res.items.length}${res.nextCursor ? '+' : ''}`),
+        summary: L(`找到 ${res.items.length}${res.nextCursor ? '+' : ''} 封`, `Found ${res.items.length}${res.nextCursor ? '+' : ''}`, `Найдено: ${res.items.length}${res.nextCursor ? '+' : ''}`),
         data: res.items.map((m) => ({
           id: m.id,
           threadId: m.threadId,
@@ -190,26 +190,26 @@ async function runTool(auth: AuthContext, name: ToolName, input: unknown): Promi
       const a = tools.get_email.schema.parse(input);
       const m = await getMessage(scope, a.id);
       if (!m) throw new ActionError(L(`邮件 ${a.id} 不存在`, `Email ${a.id} not found`));
-      return { summary: m.subject || L('（无主题）', '(no subject)'), data: emailForModel(m) };
+      return { summary: m.subject || L('（无主题）', '(no subject)', "(без темы)"), data: emailForModel(m) };
     }
     case 'get_thread': {
       const a = tools.get_thread.schema.parse(input);
       const th = await getThread(scope, a.thread_id);
-      if (!th) throw new ActionError(L('会话不存在', 'Conversation not found'));
+      if (!th) throw new ActionError(L('会话不存在', 'Conversation not found', "Диалог не найден"));
       return {
-        summary: L(`${th.messages.length} 封往来`, `${th.messages.length} messages`),
+        summary: L(`${th.messages.length} 封往来`, `${th.messages.length} messages`, `Сообщений: ${th.messages.length}`),
         data: { subject: th.subject, messages: th.messages.slice(-10).map(emailForModel) },
       };
     }
     case 'list_accounts': {
       const list = await listAccountsWithStats(scope);
       return {
-        summary: L(`${list.length} 个邮箱`, `${list.length} mailboxes`),
+        summary: L(`${list.length} 个邮箱`, `${list.length} mailboxes`, `Почтовых ящиков: ${list.length}`),
         data: list.map((a) => ({ id: a.id, name: a.name, email: a.email, status: a.status, inboxUnread: a.inboxUnread })),
       };
     }
     case 'get_stats':
-      return { summary: L('已获取', 'Done'), data: await getStats(scope) };
+      return { summary: L('已获取', 'Done', "Готово"), data: await getStats(scope) };
     case 'get_analytics': {
       const a = tools.get_analytics.schema.parse(input);
       const x = await getAnalytics(a.days as AnalyticsRange);
@@ -221,13 +221,13 @@ async function runTool(auth: AuthContext, name: ToolName, input: unknown): Promi
     case 'get_report': {
       const a = tools.get_report.schema.parse(input);
       const r = await latestReport(a.kind);
-      if (!r) throw new ActionError(L('还没有生成过这类报告', 'No report of this kind has been generated yet'));
+      if (!r) throw new ActionError(L('还没有生成过这类报告', 'No report of this kind has been generated yet', "Отчёт этого типа ещё не создан"));
       return { summary: r.title, data: { title: r.title, summary: r.summary, ...r.data } };
     }
     case 'list_drafts': {
       const a = tools.list_drafts.schema.parse(input);
       const list = await listDrafts(auth, { status: a.status, limit: 30 });
-      return { summary: L(`${list.length} 条`, `${list.length} items`), data: list };
+      return { summary: L(`${list.length} 条`, `${list.length} items`, `Записей: ${list.length}`), data: list };
     }
     case 'draft_email': {
       const a = tools.draft_email.schema.parse(input);
@@ -238,14 +238,14 @@ async function runTool(auth: AuthContext, name: ToolName, input: unknown): Promi
       );
       let submitted;
       try {
-        submitted = await submitDraft(auth, d.id, L('AI 助手起草', 'AI assistant drafted'));
+        submitted = await submitDraft(auth, d.id, L('AI 助手起草', 'AI assistant drafted', "Создано ИИ-ассистентом"));
       } catch (err) {
         // 提交不了（例如缺收件人）就别留下半成品草稿
         await deleteDraft(auth, d.id).catch(() => {});
         throw err;
       }
       return {
-        summary: L(`已提交审批：${submitted.subject || '（无主题）'}`, `Submitted for approval: ${submitted.subject || '(no subject)'}`),
+        summary: L(`已提交审批：${submitted.subject || '（无主题）'}`, `Submitted for approval: ${submitted.subject || '(no subject)'}`, `На подтверждении: ${submitted.subject || '(без темы)'}`),
         draftId: submitted.id,
         data: { draftId: submitted.id, status: submitted.status, subject: submitted.subject, to: submitted.to, note: '草稿已进入待审批，用户确认后才会发出' },
       };
@@ -260,7 +260,7 @@ async function systemPrompt() {
   const accounts = await db.query.accounts.findMany({ columns: { id: true, name: true, email: true } });
   const settings = await getAiSettings();
   const system = prompt('assistant', {
-    accounts: accounts.map((a) => `- id=${a.id} ${a.name} <${a.email}>`).join('\n') || L('（还没有接入邮箱）', '(no mailboxes connected yet)'),
+    accounts: accounts.map((a) => `- id=${a.id} ${a.name} <${a.email}>`).join('\n') || L('（还没有接入邮箱）', '(no mailboxes connected yet)', "(почтовые ящики не подключены)"),
     today: new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(now),
     time: new Intl.DateTimeFormat(intlLocale(), { timeZone: TZ, weekday: 'long', hour: '2-digit', minute: '2-digit' }).format(now),
     tz: TZ,
@@ -294,7 +294,7 @@ function addRound(t: Totals, c: AssistantConfig, usage: AiUsage, started: number
 
 export async function runAssistant(auth: AuthContext, history: ChatTurn[], emit: Emit, signal: AbortSignal, override?: AssistantOverride) {
   const c = await getAssistantAiConfig(override);
-  if (!c.enabled) throw new AiError(L('AI 未启用，请先在「模型配置」里配置模型', 'AI is not enabled. Configure a model under Models first'));
+  if (!c.enabled) throw new AiError(L('AI 未启用，请先在「模型配置」里配置模型', 'AI is not enabled. Configure a model under Models first', "ИИ отключён. Сначала настройте модель в разделе «Модели»"));
   emit({ type: 'model', model: c.model, channelName: c.channelName });
   const system = await systemPrompt();
   const turns = history.slice(-20);
@@ -314,7 +314,7 @@ async function execTool(auth: AuthContext, id: string, name: string, input: unkn
   const obj = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
   emit({ type: 'tool', id, name, label: toolLabel(name, obj) });
   if (!(name in tools)) {
-    emit({ type: 'tool_done', id, ok: false, summary: L('未知工具', 'Unknown tool') });
+    emit({ type: 'tool_done', id, ok: false, summary: L('未知工具', 'Unknown tool', "Неизвестный инструмент") });
     return { ok: false, content: JSON.stringify({ error: `没有 ${name} 这个工具` }) };
   }
   try {
@@ -330,7 +330,7 @@ async function execTool(auth: AuthContext, id: string, name: string, input: unkn
 }
 
 async function loopAnthropic(c: AssistantConfig, auth: AuthContext, system: string, turns: ChatTurn[], emit: Emit, signal: AbortSignal, totals: Totals) {
-  if (!c.apiKey) throw new AiError(L('未配置 API Key', 'No API key configured'));
+  if (!c.apiKey) throw new AiError(L('未配置 API Key', 'No API key configured', "Ключ API не настроен"));
   const client = new Anthropic({ apiKey: c.apiKey, baseURL: c.baseUrl || undefined, timeout: 120_000, maxRetries: 2 });
   const defs: Anthropic.Tool[] = Object.entries(tools).map(([name, t]) => ({
     name,
@@ -380,7 +380,7 @@ async function loopAnthropic(c: AssistantConfig, auth: AuthContext, system: stri
       msg = await stream.finalMessage();
     } catch (err) {
       if (signal.aborted) {
-        recordAiRequest(c, 'assistant', { started, error: L('已中止', 'Aborted') });
+        recordAiRequest(c, 'assistant', { started, error: L('已中止', 'Aborted', "Остановлено") });
         return;
       }
       if (err instanceof Anthropic.RateLimitError) noteRateLimited(c.channelId, parseRetryAfter(err.headers?.get('retry-after')));
@@ -399,10 +399,10 @@ async function loopAnthropic(c: AssistantConfig, auth: AuthContext, system: stri
     recordAiRequest(c, 'assistant', {
       started,
       usage,
-      error: msg.stop_reason === 'refusal' ? L('模型拒绝处理这个请求', 'The model refused this request') : null,
+      error: msg.stop_reason === 'refusal' ? L('模型拒绝处理这个请求', 'The model refused this request', "Модель отклонила запрос") : null,
     });
     addRound(totals, c, usage, started, firstAt);
-    if (msg.stop_reason === 'refusal') throw new AiError(L('模型拒绝处理这个请求', 'The model refused this request'));
+    if (msg.stop_reason === 'refusal') throw new AiError(L('模型拒绝处理这个请求', 'The model refused this request', "Модель отклонила запрос"));
     if (msg.stop_reason === 'pause_turn') {
       messages.push({ role: 'assistant', content: msg.content });
       continue;
@@ -424,7 +424,7 @@ async function loopAnthropic(c: AssistantConfig, auth: AuthContext, system: stri
 
 function handleOpenAIStreamError(err: unknown, c: AssistantConfig, started: number, usage: AiUsage, signal: AbortSignal): 'aborted' | never {
   if (signal.aborted || err instanceof OpenAI.APIUserAbortError) {
-    recordAiRequest(c, 'assistant', { started, usage, error: L('已中止', 'Aborted') });
+    recordAiRequest(c, 'assistant', { started, usage, error: L('已中止', 'Aborted', "Остановлено") });
     return 'aborted';
   }
   if (err instanceof AiError) throw err;
@@ -507,7 +507,7 @@ async function loopOpenAI(c: AssistantConfig, auth: AuthContext, system: string,
         if (choice.finish_reason) finish = choice.finish_reason;
       }
       if (signal.aborted) {
-        recordAiRequest(c, 'assistant', { started, usage, error: L('已中止', 'Aborted') });
+        recordAiRequest(c, 'assistant', { started, usage, error: L('已中止', 'Aborted', "Остановлено") });
         return;
       }
     } catch (err) {
@@ -519,13 +519,13 @@ async function loopOpenAI(c: AssistantConfig, auth: AuthContext, system: string,
     recordAiRequest(c, 'assistant', {
       started,
       usage,
-      error: finish === 'length' && calls.length ? L('输出被截断，工具参数不完整', 'Output truncated; tool arguments incomplete') : null,
+      error: finish === 'length' && calls.length ? L('输出被截断，工具参数不完整', 'Output truncated; tool arguments incomplete', "Ответ обрезан; аргументы инструмента неполные") : null,
     });
     addRound(totals, c, usage, started, firstAt);
 
     const valid = calls.filter((x) => x && x.name);
     if (!valid.length) return;
-    if (finish === 'length') throw new AiError(L('输出被截断，工具参数不完整', 'Output truncated; tool arguments incomplete'));
+    if (finish === 'length') throw new AiError(L('输出被截断，工具参数不完整', 'Output truncated; tool arguments incomplete', "Ответ обрезан; аргументы инструмента неполные"));
 
     valid.forEach((x, i) => (x.id ||= `call_${round}_${i}`));
     messages.push({
@@ -539,7 +539,7 @@ async function loopOpenAI(c: AssistantConfig, auth: AuthContext, system: string,
         input = JSON.parse(x.args || '{}');
       } catch {
         emit({ type: 'tool', id: x.id, name: x.name, label: toolLabel(x.name, {}) });
-        emit({ type: 'tool_done', id: x.id, ok: false, summary: L('参数不是合法 JSON', 'Arguments are not valid JSON') });
+        emit({ type: 'tool_done', id: x.id, ok: false, summary: L('参数不是合法 JSON', 'Arguments are not valid JSON', "Аргументы не являются допустимым JSON") });
         messages.push({ role: 'tool', tool_call_id: x.id, content: JSON.stringify({ error: 'INVALID_JSON', arguments: x.args.slice(0, 500) }) });
         continue;
       }
@@ -662,22 +662,22 @@ async function loopOpenAIResponses(c: AssistantConfig, auth: AuthContext, system
             break;
           case 'response.failed': {
             setOpenAIResponsesUsage(usage, ev.response.usage);
-            const msg = ev.response.error?.message || L('模型请求失败', 'Model request failed');
+            const msg = ev.response.error?.message || L('模型请求失败', 'Model request failed', "Ошибка запроса модели");
             throw fail(L(`AI 接口错误：${msg}`, `AI API error: ${msg}`));
           }
           case 'response.incomplete': {
             setOpenAIResponsesUsage(usage, ev.response.usage);
             const reason = ev.response.incomplete_details?.reason;
-            throw fail(reason ? L(`输出未完成（${reason}）`, `Response incomplete (${reason})`) : L('输出未完成', 'Response incomplete'));
+            throw fail(reason ? L(`输出未完成（${reason}）`, `Response incomplete (${reason})`) : L('输出未完成', 'Response incomplete', "Ответ не завершён"));
           }
           case 'error': {
-            const msg = ev.message || L('模型请求失败', 'Model request failed');
+            const msg = ev.message || L('模型请求失败', 'Model request failed', "Ошибка запроса модели");
             throw fail(L(`AI 接口错误：${msg}`, `AI API error: ${msg}`));
           }
         }
       }
       if (signal.aborted) {
-        recordAiRequest(c, 'assistant', { started, usage, error: L('已中止', 'Aborted') });
+        recordAiRequest(c, 'assistant', { started, usage, error: L('已中止', 'Aborted', "Остановлено") });
         return;
       }
     } catch (err) {
@@ -736,7 +736,7 @@ async function loopOpenAIResponses(c: AssistantConfig, auth: AuthContext, system
         args = JSON.parse(x.arguments || '{}');
       } catch {
         emit({ type: 'tool', id: x.call_id, name: x.name, label: toolLabel(x.name, {}) });
-        emit({ type: 'tool_done', id: x.call_id, ok: false, summary: L('参数不是合法 JSON', 'Arguments are not valid JSON') });
+        emit({ type: 'tool_done', id: x.call_id, ok: false, summary: L('参数不是合法 JSON', 'Arguments are not valid JSON', "Аргументы не являются допустимым JSON") });
         input.push({ type: 'function_call_output', call_id: x.call_id, output: JSON.stringify({ error: 'INVALID_JSON', arguments: x.arguments.slice(0, 500) }) });
         continue;
       }

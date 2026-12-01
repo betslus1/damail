@@ -10,16 +10,16 @@ import { OutboundError, safeRequest, type SafeResponse } from '../lib/safe-fetch
 import { enqueue, registerJob, RetryableError } from './jobs.js';
 
 const EVENT_LABELS = () => ({
-  'message.received': L('收到新邮件（所有收件箱新邮件）', 'New mail (all inbox messages)'),
-  'message.important': L('AI 判定为高优先级的新邮件', 'New mail marked high priority by AI'),
-  'message.verification': L('收到验证码', 'Verification code received'),
-  'draft.pending': L('Agent 提交了待审批的邮件', 'An agent submitted mail for approval'),
-  'draft.sent': L('邮件已发送', 'Mail sent'),
-  'draft.failed': L('邮件发送失败', 'Mail failed to send'),
-  'followup.due': L('跟进提醒到期，发出的邮件还没有回复', 'Follow-up due: no reply to a sent message yet'),
-  'account.error': L('邮箱账户连接异常', 'Mailbox connection problem'),
-  'report.daily': L('每日邮件日报', 'Daily mail report'),
-  'report.weekly': L('每周邮件周报', 'Weekly mail report'),
+  'message.received': L('收到新邮件（所有收件箱新邮件）', 'New mail (all inbox messages)', "Новая почта (все входящие)"),
+  'message.important': L('AI 判定为高优先级的新邮件', 'New mail marked high priority by AI', "Новые важные письма по оценке ИИ"),
+  'message.verification': L('收到验证码', 'Verification code received', "Получен код подтверждения"),
+  'draft.pending': L('Agent 提交了待审批的邮件', 'An agent submitted mail for approval', "Агент отправил письмо на подтверждение"),
+  'draft.sent': L('邮件已发送', 'Mail sent', "Письмо отправлено"),
+  'draft.failed': L('邮件发送失败', 'Mail failed to send', "Ошибка отправки письма"),
+  'followup.due': L('跟进提醒到期，发出的邮件还没有回复', 'Follow-up due: no reply to a sent message yet', "Напоминание: ответа на отправленное письмо ещё нет"),
+  'account.error': L('邮箱账户连接异常', 'Mailbox connection problem', "Ошибка подключения почтового ящика"),
+  'report.daily': L('每日邮件日报', 'Daily mail report', "Дневной отчёт по почте"),
+  'report.weekly': L('每周邮件周报', 'Weekly mail report', "Недельный отчёт по почте"),
 });
 
 /** 事件名 → 当前语言的说明 */
@@ -28,7 +28,7 @@ export const EVENT_NAMES = Object.keys(EVENT_LABELS()) as EventName[];
 
 export type EventName = keyof ReturnType<typeof EVENT_LABELS>;
 
-const url = z.url({ error: () => L('地址格式不正确', 'Invalid URL') });
+const url = z.url({ error: () => L('地址格式不正确', 'Invalid URL', "Недопустимый URL") });
 
 export const channelConfigs = {
   bark: z.object({
@@ -36,16 +36,16 @@ export const channelConfigs = {
     key: z
       .string()
       .trim()
-      .min(1, { error: () => L('请填写 Bark Key', 'Enter the Bark key') }),
+      .min(1, { error: () => L('请填写 Bark Key', 'Enter the Bark key', "Введите ключ Bark") }),
   }),
   wecom: z.object({
     webhook: url.refine((u) => u.includes('qyapi.weixin.qq.com'), {
-      error: () => L('请填写企业微信群机器人的 Webhook 地址', 'Enter the WeCom group bot webhook URL'),
+      error: () => L('请填写企业微信群机器人的 Webhook 地址', 'Enter the WeCom group bot webhook URL', "Введите URL вебхука бота WeCom"),
     }),
   }),
   dingtalk: z.object({
     webhook: url.refine((u) => u.includes('oapi.dingtalk.com/robot/send'), {
-      error: () => L('请填写钉钉群机器人的 Webhook 地址', 'Enter the DingTalk group bot webhook URL'),
+      error: () => L('请填写钉钉群机器人的 Webhook 地址', 'Enter the DingTalk group bot webhook URL', "Введите URL вебхука бота DingTalk"),
     }),
     // 安全设置选了「加签」时的 SEC 开头密钥
     secret: z.string().trim().optional(),
@@ -55,11 +55,11 @@ export const channelConfigs = {
     botToken: z
       .string()
       .trim()
-      .min(1, { error: () => L('请填写 Bot Token', 'Enter the bot token') }),
+      .min(1, { error: () => L('请填写 Bot Token', 'Enter the bot token', "Введите токен бота") }),
     chatId: z
       .string()
       .trim()
-      .min(1, { error: () => L('请填写 Chat ID', 'Enter the chat ID') }),
+      .min(1, { error: () => L('请填写 Chat ID', 'Enter the chat ID', "Введите Chat ID") }),
     // 服务器无法直连 Telegram 时可以填反向代理地址
     apiBase: url.default('https://api.telegram.org'),
   }),
@@ -221,8 +221,8 @@ registerJob(
   'notify',
   async (payload) => {
     const ch = await db.query.channels.findFirst({ where: eq(channels.id, Number(payload.channelId)) });
-    if (!ch) throw new Error(L('渠道已删除', 'Channel deleted'));
-    if (!ch.enabled) return { skipped: L('渠道已停用', 'Channel disabled') };
+    if (!ch) throw new Error(L('渠道已删除', 'Channel deleted', "Канал удалён"));
+    if (!ch.enabled) return { skipped: L('渠道已停用', 'Channel disabled', "Канал отключён") };
     await sendToChannel(ch, payload.notice as Notice);
     return { channel: ch.name };
   },
@@ -247,19 +247,19 @@ export function appUrl(path: string) {
 }
 
 const DRAFT_TITLE = () => ({
-  'draft.pending': L('待审批', 'Awaiting approval'),
-  'draft.sent': L('已发送', 'Sent'),
-  'draft.failed': L('发送失败', 'Failed to send'),
+  'draft.pending': L('待审批', 'Awaiting approval', "Ожидает подтверждения"),
+  'draft.sent': L('已发送', 'Sent', "Отправлено"),
+  'draft.failed': L('发送失败', 'Failed to send', "Ошибка отправки"),
 });
 
 /** 草稿状态变化的通知：不包含正文，只带收件人和主题 */
 export function emitDraftEvent(event: keyof ReturnType<typeof DRAFT_TITLE>, d: Draft) {
-  const to = d.to.map((a) => a.name || a.address).join(L('、', ', ')) || L('(无收件人)', '(no recipients)');
-  const lines = [L(`收件人：${to}`, `To: ${to}`)];
-  if (event === 'draft.pending' && d.note) lines.push(L(`说明：${d.note}`, `Note: ${d.note}`));
-  if (event === 'draft.failed' && d.error) lines.push(L(`原因：${d.error}`, `Reason: ${d.error}`));
+  const to = d.to.map((a) => a.name || a.address).join(L('、', ', ')) || L('(无收件人)', '(no recipients)', "(нет получателей)");
+  const lines = [L(`收件人：${to}`, `To: ${to}`, `Кому: ${to}`)];
+  if (event === 'draft.pending' && d.note) lines.push(L(`说明：${d.note}`, `Note: ${d.note}`, `Примечание: ${d.note}`));
+  if (event === 'draft.failed' && d.error) lines.push(L(`原因：${d.error}`, `Reason: ${d.error}`, `Причина: ${d.error}`));
   void emitEvent(event, {
-    title: `${DRAFT_TITLE()[event]}${L('：', ': ')}${d.subject || L('(无主题)', '(no subject)')}`,
+    title: `${DRAFT_TITLE()[event]}${L('：', ': ')}${d.subject || L('(无主题)', '(no subject)', "(без темы)")}`,
     body: lines.join('\n'),
     url: appUrl('/outbox'),
     data: { draftId: d.id, accountId: d.accountId, status: d.status, source: d.source, subject: d.subject, to: d.to },

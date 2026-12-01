@@ -13,7 +13,7 @@ const MAX_MESSAGES = 200;
 
 export const placeholderTitle = (text: string) => {
   const line = text.replace(/\s+/g, ' ').trim();
-  return line.length > 30 ? `${line.slice(0, 30)}…` : line || L('新对话', 'New chat');
+  return line.length > 30 ? `${line.slice(0, 30)}…` : line || L('新对话', 'New chat', "Новый чат");
 };
 
 export async function listConversations(userId: number) {
@@ -29,7 +29,7 @@ export async function getConversation(userId: number, id: number) {
   const row = await db.query.assistantConversations.findFirst({
     where: and(eq(assistantConversations.id, id), eq(assistantConversations.userId, userId)),
   });
-  if (!row) throw new ActionError(L('会话不存在', 'Conversation not found'), 404);
+  if (!row) throw new ActionError(L('会话不存在', 'Conversation not found', "Диалог не найден"), 404);
   return row;
 }
 
@@ -51,10 +51,10 @@ export async function saveMessages(userId: number, id: number, messages: Assista
 export async function renameConversation(userId: number, id: number, title: string) {
   const [row] = await db
     .update(assistantConversations)
-    .set({ title: title.trim().slice(0, 60) || L('新对话', 'New chat') })
+    .set({ title: title.trim().slice(0, 60) || L('新对话', 'New chat', "Новый чат") })
     .where(and(eq(assistantConversations.id, id), eq(assistantConversations.userId, userId)))
     .returning({ id: assistantConversations.id, title: assistantConversations.title });
-  if (!row) throw new ActionError(L('会话不存在', 'Conversation not found'), 404);
+  if (!row) throw new ActionError(L('会话不存在', 'Conversation not found', "Диалог не найден"), 404);
   return row;
 }
 
@@ -63,7 +63,7 @@ export async function deleteConversation(userId: number, id: number) {
     .delete(assistantConversations)
     .where(and(eq(assistantConversations.id, id), eq(assistantConversations.userId, userId)))
     .returning({ id: assistantConversations.id });
-  if (!rows.length) throw new ActionError(L('会话不存在', 'Conversation not found'), 404);
+  if (!rows.length) throw new ActionError(L('会话不存在', 'Conversation not found', "Диалог не найден"), 404);
 }
 
 const TitleSchema = z.object({ title: z.string().catch('') });

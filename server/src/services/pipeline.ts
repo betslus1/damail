@@ -30,18 +30,18 @@ const ALL = { accountIds: null };
 
 /** mailbox 是收到这封邮件的邮箱地址：接了多个邮箱时，靠它分辨是哪个邮箱收到的 */
 function messageNotice(m: Message, insight: MessageInsight | null, event: EventName, mailbox: string | undefined): Notice {
-  const from = m.fromName || m.fromAddress || L('未知发件人', 'Unknown sender');
+  const from = m.fromName || m.fromAddress || L('未知发件人', 'Unknown sender', "Неизвестный отправитель");
   const code = insight?.extracted.codes[0];
   const lines = [insight?.summary || m.snippet];
-  if (mailbox) lines.unshift(L(`收件邮箱：${mailbox}`, `Mailbox: ${mailbox}`));
-  if (code) lines.unshift(L(`验证码：${code}`, `Code: ${code}`));
-  if (insight?.extracted.dueDate) lines.push(L(`截止：${insight.extracted.dueDate}`, `Due: ${insight.extracted.dueDate}`));
+  if (mailbox) lines.unshift(L(`收件邮箱：${mailbox}`, `Mailbox: ${mailbox}`, `Почтовый ящик: ${mailbox}`));
+  if (code) lines.unshift(L(`验证码：${code}`, `Code: ${code}`, `Код: ${code}`));
+  if (insight?.extracted.dueDate) lines.push(L(`截止：${insight.extracted.dueDate}`, `Due: ${insight.extracted.dueDate}`, `Срок: ${insight.extracted.dueDate}`));
   return {
     event,
     title:
       event === 'message.verification' && code
-        ? L(`验证码 ${code}（${from}）`, `Code ${code} (${from})`)
-        : `${from}${L('：', ': ')}${m.subject || L('(无主题)', '(no subject)')}`,
+        ? L(`验证码 ${code}（${from}）`, `Code ${code} (${from})`, `Код ${code} (${from})`)
+        : `${from}${L('：', ': ')}${m.subject || L('(无主题)', '(no subject)', "(без темы)")}`,
     body: lines.filter(Boolean).join('\n'),
     url: appUrl(`/mail?thread=${encodeURIComponent(m.threadId)}`),
     copy: code,
