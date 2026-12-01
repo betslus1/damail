@@ -413,7 +413,15 @@ export default function AssistantPanel({ open, expanded, username, onClose, onEx
                   setInput(v);
                   onTrigger(v === '/' ? {} : false);
                 }}
-                onKeyDown={onKeyDown}
+                onKeyDown={(e) => {
+                  // Ant Design X 2.10.0's Suggestion uses a Cascader that prevents
+                  // the default space action. Keep spaces in the text input.
+                  if (e.key === ' ') {
+                    e.stopPropagation();
+                    return;
+                  }
+                  onKeyDown(e);
+                }}
                 onSubmit={(v) => send(v)}
                 loading={busy}
                 onCancel={stop}
