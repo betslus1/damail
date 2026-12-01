@@ -111,4 +111,10 @@ const en: typeof zh = {
   },
 };
 
-export default { zh, en };
+const ru: typeof zh = { ...en,
+  draftStatus: { draft: 'Черновик', pending: 'Ожидает подтверждения', queued: 'Скоро будет отправлено', failed: 'Ошибка отправки', rejected: 'Отклонено' },
+  unknownSender: '(неизвестный отправитель)', followUpDue: 'Срок напоминания наступил', followUpSet: 'Напоминание установлено', to: 'Кому: ', cc: 'Копия: ', viewAccount: 'Показать всю почту этого аккаунта', openFolder: (name: string) => `Открыть «${name}»`, translating: 'Перевод…', translate: 'Перевести', showTranslation: 'Показать перевод', showOriginal: 'Показать оригинал', truncated: 'Письмо слишком большое. Синхронизированы только первые 2 МБ, вложения могут быть неполными', attachment: (n: number) => `Вложение ${n}`, reply: 'Ответить', replyAll: 'Ответить всем', forward: 'Переслать', empty: '(пусто)', approve: 'Проверить', continueEditing: 'Продолжить редактирование', markReadFailed: (msg: string) => `Не удалось отметить прочитанным: ${msg}`, notFound: 'Письмо не существует или было удалено', purgeTitle: (n: number) => n > 1 ? `Удалить письма навсегда (${n})?` : 'Удалить письмо навсегда?', purgeContent: 'Письмо будет удалено с почтового сервера без возможности восстановления.', deleteForever: 'Удалить навсегда', deletedForever: 'Удалено навсегда', backToList: 'К списку', noSubject: '(без темы)', messageCount: (n: number) => `Писем: ${n}`, archive: 'В архив', archived: 'В архиве', moveToInbox: 'Во входящие', movedToInbox: 'Перемещено во входящие', trash: 'В корзину', trashed: 'Удалено', markUnread: 'Отметить непрочитанным', markedUnread: 'Отмечено непрочитанным', unstar: 'Убрать из избранного', star: 'В избранное', downloadEml: 'Скачать оригинал (.eml)',
+  ctx: { markedRead: 'Отмечено прочитанным', starred: 'В избранном', unstarred: 'Убрано из избранного', expandAll: 'Развернуть всё', collapseAll: 'Свернуть всё' },
+};
+
+export default { zh, en, ru };

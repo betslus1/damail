@@ -65,4 +65,6 @@ const en: typeof zh = {
   pickOne: 'Select at least one account',
 };
 
-export default { zh, en };
+const ru: typeof zh = { ...en, foldersTitle: (email: string) => `Синхронизируемые папки · ${email}`, foldersHint: 'По умолчанию синхронизируются входящие, отправленные, черновики, спам и корзина. При включении другой папки синхронизация начнётся сразу.', folder: 'Папка', messageCount: 'Писем', sync: 'Синхронизация', authFailed: (err: string) => `Ошибка авторизации: ${err}`, connected: (email: string | null | undefined) => `Подключено: ${email ?? 'аккаунт'}. Синхронизация началась`, title: 'Почтовые аккаунты', desc: 'Подключайте аккаунты с паролем приложения или OAuth2. Новая почта синхронизируется в реальном времени; прочтение, избранное и архив отражаются на почтовом сервере.', add: 'Добавить аккаунт', account: 'Аккаунт', server: 'Сервер', status: 'Статус', lastSync: 'Последняя синхронизация', pollInterval: 'Интервал синхронизации', pollDefault: 'По умолчанию', enabled: 'Включён', actions: 'Действия', syncNow: 'Синхронизировать', syncStarted: 'Синхронизация запущена', reauthorize: 'Повторить авторизацию', syncFolders: 'Синхронизируемые папки', deleteTitle: 'Удалить этот аккаунт?', deleteDesc: 'Локальная копия писем будет удалена. Почта на сервере останется без изменений.', proxy: 'Прокси', direct: 'Прямое соединение, без прокси', manageProxies: 'Управление прокси', allAccounts: 'Все аккаунты', someAccounts: 'Выбранные аккаунты', pickOne: 'Выберите хотя бы один аккаунт' };
+
+export default { zh, en, ru };

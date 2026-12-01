@@ -109,4 +109,11 @@ const en: typeof zh = {
   empty: 'No mail here yet',
 };
 
-export default { zh, en };
+const ru: typeof zh = { ...en,
+  batchDone: { read: 'Отмечено прочитанными', unread: 'Отмечено непрочитанными', star: 'В избранном', unstar: 'Убрано из избранного', archive: 'В архиве', inbox: 'Перемещено во входящие', trash: 'Удалено', delete: 'Удалено навсегда' },
+  batchResult: (done: string, destination: string | undefined, n: number) => `${done}${destination ? ` (${destination})` : ''}${n ? ` · Писем: ${n}` : ''}`, deleteForeverTitle: (n: number) => `Удалить диалоги навсегда (${n})?`, deleteForeverContent: 'Они будут навсегда удалены с почтового сервера. Это действие нельзя отменить.', deleteForever: 'Удалить навсегда', participantSep: ', ', unknownSender: '(неизвестно)', deselect: 'Снять выделение', select: 'Выделить этот диалог', noSubject: '(без темы)', selectAll: 'Выбрать все загруженные диалоги', selected: (n: number) => `Выбрано: ${n}`, archive: 'В архив', moveToInbox: 'Во входящие', trash: 'В корзину', markRead: 'Отметить прочитанным', markUnread: 'Отметить непрочитанным',
+  ctx: { open: 'Открыть', labels: 'Метки', noLabels: 'Нет меток; создайте новую', followUp: 'Напоминание об ответе', fromSender: 'Все письма от отправителя', copyAddress: 'Копировать адрес отправителя', copied: (address: string) => `Скопирован адрес ${address}`, trashOne: 'В корзину', labelAdded: (name: string, n: number) => `Добавлена метка «${name}»${n > 1 ? ` · Диалогов: ${n}` : ''}`, labelRemoved: (name: string, n: number) => `Удалена метка «${name}»${n > 1 ? ` · Диалогов: ${n}` : ''}` },
+  star: 'В избранное', unstar: 'Убрать из избранного', deselectEsc: 'Снять выделение (Esc)', loaded: (n: number) => `Загружено: ${n}`, total: (n: number) => `Диалогов: ${n}`, dragHint: 'Перетащите или удерживайте Shift, чтобы выделить диапазон', noMatches: 'Подходящих писем нет', noUnread: 'Нет непрочитанных диалогов', filterAll: 'Все', filterUnread: 'Непрочитанные', noWaiting: 'Нет писем, ожидающих ответа', waitingHelp: 'Здесь появляются отправленные письма с вопросом или началом диалога, если ответа нет два дня (или втрое дольше обычного). Напоминание можно задать и вручную.', empty: 'Здесь пока нет писем',
+};
+
+export default { zh, en, ru };

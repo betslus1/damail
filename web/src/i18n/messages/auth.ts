@@ -114,4 +114,12 @@ const en: typeof zh = {
   confirmPlaceholder: 'Enter the new password again',
 };
 
-export default { zh, en };
+const ru: typeof zh = { ...en,
+  setupHint: 'Впервые здесь? Создайте аккаунт администратора', username: 'Имя пользователя', usernameRequired: 'Введите имя пользователя', password: 'Пароль', passwordRequired: 'Введите пароль', passwordMin: 'Пароль должен содержать не менее 8 символов', createAndEnter: 'Создать и продолжить', login: 'Войти', welcome: 'С возвращением', welcomeSub: 'Войдите в DaMail', setupTitle: 'Начните работу с DaMail', usernamePlaceholder: 'Введите имя пользователя', passwordPlaceholder: 'Введите пароль', setupPasswordPlaceholder: 'Не менее 8 символов',
+  features: [{ title: 'Синхронизация всех ящиков в реальном времени', desc: 'Gmail, Outlook, iCloud, корпоративная почта и другие через IMAP или OAuth2' }, { title: 'Сортировка и сводки с ИИ', desc: 'Автоматические категории, коды, счета, задачи и ежедневная сводка' }, { title: 'Безопасный доступ агентов', desc: 'Агенты читают почту и готовят черновики через MCP/API; отправка требует вашего подтверждения' }],
+  selfHosted: 'На своём сервере · почта остаётся у вас', signingIn: 'Вход…', creating: 'Создание…', signedIn: 'Вход выполнен', created: 'Аккаунт создан', entering: 'Открываем DaMail…', capsLock: 'Включён Caps Lock',
+  errors: { wrongTitle: 'Неверное имя пользователя или пароль', wrongDesc: 'Проверьте данные. После 10 неудачных попыток вход блокируется на 10 минут.', lockedTitle: 'Слишком много попыток', lockedDesc: 'Для защиты аккаунта вход заблокирован. Повторите после окончания таймера.', networkTitle: 'Нет связи с сервером', networkDesc: 'Проверьте сеть и работу DaMail.', otherTitle: 'Не удалось войти', setupTitle: 'Не удалось создать аккаунт', retry: 'Повторить' },
+  typeLead: 'Объедините', typeTail: 'в одном ящике', typeWords: ['Gmail', 'Outlook', 'iCloud', 'Yahoo Mail', 'рабочую почту', 'QQ Mail'], accountTitle: 'Настройки аккаунта', savedLoggedOut: 'Сохранено. На других устройствах выполнен выход', usernameEmpty: 'Имя пользователя не может быть пустым', currentPassword: 'Текущий пароль', currentPasswordTip: 'Для любых изменений нужен текущий пароль', currentPasswordRequired: 'Введите текущий пароль', newPassword: 'Новый пароль', newPasswordTip: 'Смена пароля завершает сеансы на других устройствах', newPasswordMin: 'Новый пароль должен содержать не менее 8 символов', newPasswordPlaceholder: 'Оставьте пустым, чтобы не менять. От 8 символов', confirmPassword: 'Подтвердите новый пароль', passwordMismatch: 'Новые пароли не совпадают', confirmPlaceholder: 'Повторите новый пароль',
+};
+
+export default { zh, en, ru };
