@@ -432,6 +432,7 @@ const SHAPE_EXAMPLE: Record<Locale, SuggestText> = {
     description: 'Trade confirmations and daily statements from brokers such as Interactive Brokers; not marketing mail',
     reason: '37 emails from two brokers, every week',
   },
+  ru: { name: 'Сделки брокеров', description: 'Подтверждения сделок и ежедневные отчёты брокеров, без рекламы', reason: '37 писем от двух брокеров за неделю' },
 };
 const suggestShape = () => JSON.stringify({ suggestions: [{ i18n: Object.fromEntries(LOCALES.map((l) => [l, SHAPE_EXAMPLE[l]])), groups: ['g3', 'g17'] }] });
 

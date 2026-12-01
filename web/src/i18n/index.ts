@@ -1,10 +1,11 @@
 import dayjs from 'dayjs';
 import 'dayjs/locale/zh-cn';
+import 'dayjs/locale/ru';
 import { useSyncExternalStore } from 'react';
 import { MESSAGES, type Messages } from './messages';
 
 /** 支持的语言：加新语言从这里开始 */
-export const LOCALE_CODES = ['zh-CN', 'en'] as const;
+export const LOCALE_CODES = ['zh-CN', 'en', 'ru'] as const;
 export type Locale = (typeof LOCALE_CODES)[number];
 /** 某种语言的内容缺失时先退回英文 */
 export const FALLBACK_LOCALE: Locale = 'en';
@@ -14,6 +15,7 @@ export type { Messages };
 export const LOCALES: { value: Locale; label: string; short: string }[] = [
   { value: 'zh-CN', label: '简体中文', short: '中文' },
   { value: 'en', label: 'English', short: 'EN' },
+  { value: 'ru', label: 'Русский', short: 'RU' },
 ];
 
 const KEY = 'damail.locale';
@@ -28,7 +30,8 @@ function detect(): Locale {
   } catch {
     // 无痕模式读不了，按浏览器语言
   }
-  return navigator.language?.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en';
+  const language = navigator.language?.toLowerCase() ?? '';
+  return language.startsWith('zh') ? 'zh-CN' : language.startsWith('ru') ? 'ru' : 'en';
 }
 
 let locale: Locale = detect();
@@ -43,7 +46,7 @@ export let t: Messages = MESSAGES[locale];
 const listeners = new Set<() => void>();
 
 function apply(l: Locale) {
-  dayjs.locale(l === 'zh-CN' ? 'zh-cn' : 'en');
+  dayjs.locale(l === 'zh-CN' ? 'zh-cn' : l);
   document.documentElement.lang = l;
 }
 apply(locale);
@@ -86,7 +89,7 @@ export function useLocale() {
 }
 
 /** 当前语言的 Intl 地区代码（数字、日期格式化、排序用） */
-export const intlLocale = () => (locale === 'zh-CN' ? 'zh-CN' : 'en-US');
+export const intlLocale = () => (locale === 'zh-CN' ? 'zh-CN' : locale === 'ru' ? 'ru-RU' : 'en-US');
 
 // 其他标签页切换了语言，这里也跟着切
 window.addEventListener('storage', (e) => {

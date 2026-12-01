@@ -2,9 +2,9 @@ export const ASSISTANT_LANGUAGES = ['', 'auto', '简体中文', '繁體中文', 
 export type AssistantLanguage = (typeof ASSISTANT_LANGUAGES)[number];
 export const MAX_ASSISTANT_INSTRUCTIONS = 4000;
 
-export function assistantResponseLanguage(language: AssistantLanguage, locale: 'zh-CN' | 'en') {
+export function assistantResponseLanguage(language: AssistantLanguage, locale: 'zh-CN' | 'en' | 'ru') {
   if (language === 'auto') return locale === 'zh-CN' ? '用户最新问题所用的语言' : "the language of the user's latest request";
-  return language || (locale === 'zh-CN' ? '简体中文' : 'English');
+  return language || (locale === 'zh-CN' ? '简体中文' : locale === 'ru' ? 'Русский' : 'English');
 }
 
 /** Keep the built-in prompt intact; preferences are not a replacement for its safety and tool limits. */

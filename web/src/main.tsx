@@ -4,6 +4,7 @@ import enUSX from '@ant-design/x/locale/en_US';
 import zhCNX from '@ant-design/x/locale/zh_CN';
 import { App as AntApp, theme } from 'antd';
 import enUS from 'antd/locale/en_US';
+import ruRU from 'antd/locale/ru_RU';
 import zhCN from 'antd/locale/zh_CN';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -28,7 +29,7 @@ function Root() {
   return (
     // XProvider 是 antd ConfigProvider 的扩展，额外带上 Ant Design X 组件的文案（如「停止请求」）
     <XProvider
-      locale={locale === 'zh-CN' ? { ...zhCN, ...zhCNX } : { ...enUS, ...enUSX }}
+      locale={locale === 'zh-CN' ? { ...zhCN, ...zhCNX } : locale === 'ru' ? { ...ruRU, ...enUSX } : { ...enUS, ...enUSX }}
       // 标签统一带边框（antd 6 默认是无边框的 filled），成组的标签由外层 Flex / Space 留间距
       tag={{ variant: 'outlined' }}
       componentSize={componentSize}

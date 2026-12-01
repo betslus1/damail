@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 // 语言上下文单独放：不依赖数据库，config 这类底层模块也能用 L()
 
 /** 支持的语言：加新语言从这里开始，类型、校验、按语言存的内容都由它推导 */
-export const LOCALES = ['zh-CN', 'en'] as const;
+export const LOCALES = ['zh-CN', 'en', 'ru'] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = 'zh-CN';
 /** 某种语言的内容缺失时，先退回英文，再退回任意一种 */
@@ -40,4 +40,4 @@ export const withLocale = <T>(locale: Locale, fn: () => T): T => als.run({ local
  * 零散的一句话（接口错误、工具说明）直接写两种语言：L('中文', 'English')。
  * 在模块顶层用时要包在函数里（例如 zod 的 { error: () => L(...) }），否则只会取启动时的语言
  */
-export const L = (zh: string, en: string) => (currentLocale() === 'en' ? en : zh);
+export const L = (zh: string, en: string) => (currentLocale() === 'zh-CN' ? zh : en);

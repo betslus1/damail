@@ -74,8 +74,8 @@ export function periodOf(kind: ReportKind, anchor: Date) {
 }
 
 const WEEKDAYS = () =>
-  currentLocale() === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-const md = (d: Date) => L(`${d.getMonth() + 1}月${d.getDate()}日`, d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+  currentLocale() === 'ru' ? ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'] : currentLocale() === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+const md = (d: Date) => L(`${d.getMonth() + 1}月${d.getDate()}日`, d.toLocaleDateString(intlLocale(), { month: 'short', day: 'numeric' }));
 
 function titleOf(kind: ReportKind, start: Date, end: Date) {
   if (kind === 'daily') return `${L('日报', 'Daily report')} · ${md(start)} ${WEEKDAYS()[start.getDay()]}`;

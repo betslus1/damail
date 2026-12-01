@@ -9,7 +9,7 @@ import { MESSAGES, type Messages } from './messages/index.js';
 export { currentLocale, DEFAULT_LOCALE, FALLBACK_LOCALE, getSystemLocale, L, LOCALES, pickLocale, withLocale, type I18n, type Locale } from './context.js';
 
 // zod 自带的通用校验错误（类型不对、超长等）也按当前语言输出
-const zodLocales: Record<Locale, ReturnType<typeof z.locales.en>['localeError']> = { 'zh-CN': z.locales.zhCN().localeError, en: z.locales.en().localeError };
+const zodLocales: Record<Locale, ReturnType<typeof z.locales.en>['localeError']> = { 'zh-CN': z.locales.zhCN().localeError, en: z.locales.en().localeError, ru: z.locales.ru().localeError };
 z.config({ localeError: (issue) => zodLocales[currentLocale()](issue) });
 
 export const isLocale = (v: unknown): v is Locale => (LOCALES as readonly unknown[]).includes(v);
@@ -20,6 +20,7 @@ export function normalizeLocale(v: string | null | undefined): Locale | null {
   if (!s) return null;
   if (s.startsWith('zh')) return 'zh-CN';
   if (s.startsWith('en')) return 'en';
+  if (s === 'ru' || s.startsWith('ru-')) return 'ru';
   return null;
 }
 
@@ -79,7 +80,7 @@ export async function adoptUserLocale(userId: number) {
 export const t = (locale: Locale = currentLocale()): Messages => MESSAGES[locale];
 
 /** 各语言对应的 Intl 地区代码（日期、数字格式化用） */
-const INTL_LOCALES: Record<Locale, string> = { 'zh-CN': 'zh-CN', en: 'en-US' };
+const INTL_LOCALES: Record<Locale, string> = { 'zh-CN': 'zh-CN', en: 'en-US', ru: 'ru-RU' };
 export const intlLocale = (locale: Locale = currentLocale()) => INTL_LOCALES[locale];
 
 /** 当前语言下的日期时间格式化 */

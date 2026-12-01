@@ -361,3 +361,77 @@ Requirements:
     },
   },
 ];
+
+// Russian locale retains the tested English instructions and their safety constraints.
+// Only the explicitly specified output languages are changed; protocol fields stay unchanged.
+const russianMeta: Record<string, [string, string]> = {
+  "classify": [
+    "Анализ почты",
+    "Классифицирует новые письма, задаёт приоритет, составляет резюме и извлекает ключевые сведения"
+  ],
+  "labels.classify": [
+    "Анализ почты: метки",
+    "Определяет подходящие метки по их описаниям"
+  ],
+  "labels.suggest": [
+    "Рекомендации меток",
+    "Предлагает метки по недавней почте с названием, описанием и причиной на всех языках"
+  ],
+  "reply": [
+    "Черновики ответов",
+    "Создаёт текст ответа для правил входящих писем"
+  ],
+  "translate.text": [
+    "Перевод: обычный текст",
+    "Переводит тему и текст письма"
+  ],
+  "translate.segment": [
+    "Перевод: фрагменты HTML",
+    "Переводит текстовые фрагменты HTML с сохранением разметки"
+  ],
+  "search.plan": [
+    "ИИ-поиск: понимание запроса",
+    "Преобразует запрос в поисковые фильтры и ключевые слова"
+  ],
+  "search.rank": [
+    "ИИ-поиск: выбор результатов",
+    "Выбирает релевантные письма и объясняет причину"
+  ],
+  "assistant": [
+    "ИИ-ассистент",
+    "Системный промпт ассистента: порядок работы, оформление и ограничения"
+  ],
+  "title": [
+    "Названия чатов",
+    "Создаёт название чата по первому вопросу"
+  ],
+  "report.summary": [
+    "Сводка отчёта",
+    "Краткая сводка статистики и важных событий за день или неделю"
+  ]
+};
+for (const item of BUILTIN_PROMPTS) {
+  const meta = russianMeta[item.key];
+  if (!meta || !item.text.en) continue;
+  item.title.ru = meta[0];
+  item.description.ru = meta[1];
+  let text = item.text.en;
+  switch (item.key) {
+    case 'classify':
+      text = text.replace('one English sentence', 'one Russian sentence').replace('action_items in English', 'action_items in Russian');
+      break;
+    case 'search.plan':
+      text = text.replace('Include Chinese and English variants', 'Include Russian, Chinese and English variants').replace('Write intent in English', 'Write intent in Russian');
+      break;
+    case 'search.rank':
+      text = text.replace('one short English sentence', 'one short Russian sentence');
+      break;
+    case 'title':
+      text = text.replace('an English title', 'a Russian title');
+      break;
+    case 'report.summary':
+      text = text.replace('briefing in English', 'briefing in Russian').replace('Write in English', 'Write in Russian');
+      break;
+  }
+  item.text.ru = text;
+}
