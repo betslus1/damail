@@ -53,4 +53,6 @@ const en: typeof zh = {
     "If there's still no reply by then, a notification goes to the channels subscribed to follow-up reminders. The reminder ends automatically when a reply arrives.",
 };
 
-export default { zh, en };
+const ru: typeof zh = { ...en, days: { 1: '1 день', 3: '3 дня', 7: '1 неделя', 14: '2 недели' }, presets: { '1': 'Завтра в это время', '3': 'Через 3 дня', '7': 'Через неделю' }, hours: (n: number) => `${n} ч`, daysCount: (n: number) => `${n} дн.`, them: 'получателя', waitingFor: (who: string, waited: string) => `Ожидание ответа от ${who} · ${waited}`, usually: (time: string) => `, обычно отвечает за ${time}`, due: 'Срок напоминания наступил', remindAt: (at: string) => `Напомнить ${at}`, willRemind: (at: string) => `Напоминание: ${at}`, markedDone: 'Ответ больше не ожидается', cancelled: 'Напоминание отменено', undone: 'Отменено', changeTo: 'Изменить на', remindMe: 'Напомнить, если не ответят', pickDateTime: 'Выбрать дату и время…', cancel: 'Отменить напоминание', noNeed: 'Не ждать ответа', replied: 'Ответ получен', doneTip: 'Не отображается в ожидающих ответа. Нажмите для отмены', followUp: 'Напоминание об ответе', markDone: 'Завершить', setReminder: 'Установить напоминание', pickHint: 'Если ответа не будет, уведомление поступит в подписанные каналы. При получении ответа напоминание завершится автоматически.' };
+
+export default { zh, en, ru };
