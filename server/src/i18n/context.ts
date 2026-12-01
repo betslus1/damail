@@ -37,7 +37,7 @@ export const currentLocale = (): Locale => als.getStore()?.locale ?? systemLocal
 export const withLocale = <T>(locale: Locale, fn: () => T): T => als.run({ locale, explicit: true }, fn);
 
 /**
- * 零散的一句话（接口错误、工具说明）直接写两种语言：L('中文', 'English')。
+ * 零散的一句话（接口错误、工具说明）直接写语言：L('中文', 'English', 'Русский')；缺少俄语时回退英文。
  * 在模块顶层用时要包在函数里（例如 zod 的 { error: () => L(...) }），否则只会取启动时的语言
  */
 export const L = (zh: string, en: string, ru?: string) => (currentLocale() === 'zh-CN' ? zh : currentLocale() === 'ru' ? (ru ?? en) : en);

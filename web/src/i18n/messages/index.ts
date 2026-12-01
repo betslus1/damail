@@ -75,6 +75,6 @@ type Namespaces = typeof NAMESPACES;
 export type Messages = { [K in keyof Namespaces]: Namespaces[K]['zh'] };
 
 const pick = (lang: 'zh' | 'en' | 'ru') =>
-  Object.fromEntries(Object.entries(NAMESPACES).map(([k, v]) => [k, lang === 'ru' ? ('ru' in v ? v.ru : v.en) : v[lang]])) as Messages;
+  Object.fromEntries(Object.entries(NAMESPACES).map(([k, v]) => [k, v[lang]])) as Messages;
 
 export const MESSAGES: Record<import('../index').Locale, Messages> = { 'zh-CN': pick('zh'), en: pick('en'), ru: pick('ru') };
