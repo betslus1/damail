@@ -21,6 +21,7 @@ const openRate = (r: SubscriptionRow) => (r.count ? (r.count - r.unread) / r.cou
 const COL_WIDTH = {
   'zh-CN': { sender: 240, count: 120, openRate: 160, lastDate: 110, method: 110, actions: 150 },
   en: { sender: 240, count: 150, openRate: 175, lastDate: 115, method: 180, actions: 220 },
+  ru: { sender: 240, count: 150, openRate: 175, lastDate: 115, method: 180, actions: 220 },
 };
 
 export function SubscriptionsPage() {
