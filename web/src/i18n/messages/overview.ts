@@ -58,4 +58,6 @@ const en: typeof zh = {
   noSubject: '(no subject)',
 };
 
-export default { zh, en };
+const ru: typeof zh = { ...en, weekdays: ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'], dateFormat: 'D MMMM', receivedToday: (n: number) => ` · Получено сегодня: ${n}`, tiles: { pending: 'Черновики на подтверждении', pendingHint: 'Ответы ИИ, отправляемые только после вашего подтверждения', important: 'Важные непрочитанные', importantHint: 'Непрочитанные входящие с высоким приоритетом по оценке ИИ', followUps: 'Срок напоминаний', followUpsHint: 'Отправленные письма без ответа, срок напоминания по которым наступил', inbox: 'Непрочитанные входящие', inboxHint: 'Непрочитанная почта во всех входящих' }, syncError: (names: string[]) => `Ошибка синхронизации: ${names.join(', ')}`, fix: 'Исправить', todaySummary: (time: string) => `Сводка за сегодня · создана ${time}`, summaryTime: 'D MMM HH:mm', viewDaily: 'Открыть дневной отчёт', needsReply: 'Требуют ответа', needsReplyEmpty: 'Нет писем, ожидающих вашего ответа', importantUnread: 'Важные непрочитанные', importantEmpty: 'Нет важных непрочитанных писем', bills: 'Счета к оплате', dueOn: (date: string) => `Срок: ${date}`, all: 'Все', noSubject: '(без темы)' };
+
+export default { zh, en, ru };
