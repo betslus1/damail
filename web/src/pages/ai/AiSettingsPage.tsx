@@ -55,6 +55,8 @@ type FormValues = {
   assistantModel?: string;
   // '' 表示服务商默认
   assistantEffort: AiEffort | '';
+  assistantLanguage: string;
+  assistantInstructions: string;
   // '' 表示跟随默认渠道
   translateChannelId: string;
   translateModel?: string;
@@ -466,6 +468,8 @@ export function AiSettingsPage() {
       assistantChannelId,
       assistantModel,
       assistantEffort,
+      assistantLanguage,
+      assistantInstructions,
       translateChannelId,
       translateModel,
       translateLanguage,
@@ -479,6 +483,8 @@ export function AiSettingsPage() {
       assistantChannelId: assistantChannelId ?? '',
       assistantModel: assistantModel ?? '',
       assistantEffort: assistantEffort ?? '',
+      assistantLanguage: assistantLanguage ?? '',
+      assistantInstructions: assistantInstructions ?? '',
       translateChannelId: translateChannelId ?? '',
       translateModel: translateModel ?? '',
       translateLanguage,
@@ -603,6 +609,8 @@ export function AiSettingsPage() {
         enabled: false,
         assistantChannelId: '',
         assistantEffort: '',
+        assistantLanguage: '',
+        assistantInstructions: '',
         translateChannelId: '',
         translateLanguage: t.aiSettings.defaultLanguage,
       }}
@@ -821,9 +829,20 @@ export function AiSettingsPage() {
                       name="assistantEffort"
                       label={t.aiSettings.thinking}
                       extra={isOpenAI(assistantChannel?.provider) ? undefined : t.aiSettings.thinkingExtra}
-                      style={{ marginBottom: 0 }}
                     >
                       <Segmented options={[{ value: '', label: t.aiSettings.default }, ...effortOptions(assistantChannel?.provider ?? 'anthropic')]} />
+                    </Form.Item>
+                    <Form.Item name="assistantLanguage" label={t.aiSettings.assistantLanguage}>
+                      <Select
+                        options={[
+                          { value: '', label: t.aiSettings.assistantFollowLocale },
+                          { value: 'auto', label: t.aiSettings.assistantAutoLanguage },
+                          ...TRANSLATE_LANGUAGES.map((l) => ({ value: l, label: l })),
+                        ]}
+                      />
+                    </Form.Item>
+                    <Form.Item name="assistantInstructions" label={t.aiSettings.assistantInstructions} extra={t.aiSettings.assistantInstructionsExtra} style={{ marginBottom: 0 }}>
+                      <Input.TextArea rows={4} maxLength={4000} showCount placeholder={t.aiSettings.assistantInstructionsPlaceholder} />
                     </Form.Item>
                   </Card>
                 </Col>

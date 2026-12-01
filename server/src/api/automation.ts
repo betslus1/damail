@@ -21,6 +21,7 @@ import {
   saveAnalysisSettings,
   testAiConfig,
 } from '../services/ai.js';
+import { ASSISTANT_LANGUAGES, MAX_ASSISTANT_INSTRUCTIONS } from '../catalog/assistant-preferences.js';
 import { aiChannelStatus } from '../services/ai-limit.js';
 import { recostAiRequests, referencePrices } from '../services/ai-prices.js';
 import { AI_PURPOSES, AI_STATS_RANGES, getAiStats, listAiRequests, type AiStatsRange } from '../services/ai-usage.js';
@@ -86,6 +87,8 @@ const aiInput = z.object({
   assistantChannelId: z.string().nullish(),
   assistantModel: z.string().trim().max(200).nullish(),
   assistantEffort: z.enum(EFFORTS).nullish(),
+  assistantLanguage: z.enum(ASSISTANT_LANGUAGES).optional(),
+  assistantInstructions: z.string().trim().max(MAX_ASSISTANT_INSTRUCTIONS).optional(),
   translateChannelId: z.string().nullish(),
   translateModel: z.string().trim().max(200).nullish(),
   translateLanguage: z.string().trim().max(50).default(''),
@@ -160,7 +163,10 @@ export const automationAdminRoutes = new Hono<AppEnv>()
       accountIds,
     });
     const pub = publicAiSettings(saved);
-    audit(actorOf(c.var.auth), 'settings.ai', { detail: { ...pub, channels: pub.channels.map(({ apiKeyHint: _h, ...ch }) => ch) } });
+    const { assistantInstructions, ...auditable } = pub;
+    audit(actorOf(c.var.auth), 'settings.ai', {
+      detail: { ...auditable, hasAssistantInstructions: !!assistantInstructions, channels: pub.channels.map(({ apiKeyHint: _h, ...ch }) => ch) },
+    });
     return c.json(pub);
   })
   .post('/ai/test', async (c) => {

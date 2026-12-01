@@ -4,10 +4,11 @@ import { z } from 'zod';
 import type { AuthContext } from '../auth/index.js';
 import { db } from '../db/index.js';
 import type { AssistantUsage } from '../db/schema.js';
-import { intlLocale, L } from '../i18n/index.js';
+import { currentLocale, intlLocale, L } from '../i18n/index.js';
+import { assistantResponseLanguage, withAssistantInstructions } from '../catalog/assistant-preferences.js';
 import { prompt } from './catalog.js';
 import { ActionError } from './actions.js';
-import { AiError, CATEGORIES, getAssistantAiConfig, openaiClient, openaiErrorMessage, type AssistantOverride } from './ai.js';
+import { AiError, CATEGORIES, getAssistantAiConfig, getAiSettings, openaiClient, openaiErrorMessage, type AssistantOverride } from './ai.js';
 import { acquireAiSlot, noteAiSuccess, noteRateLimited, parseRetryAfter } from './ai-limit.js';
 import { costOf, recordAiRequest, setAnthropicUsage, setOpenAIResponsesUsage, setOpenAIUsage, type AiUsage } from './ai-usage.js';
 
@@ -257,12 +258,15 @@ async function runTool(auth: AuthContext, name: ToolName, input: unknown): Promi
 async function systemPrompt() {
   const now = new Date();
   const accounts = await db.query.accounts.findMany({ columns: { id: true, name: true, email: true } });
-  return prompt('assistant', {
+  const settings = await getAiSettings();
+  const system = prompt('assistant', {
     accounts: accounts.map((a) => `- id=${a.id} ${a.name} <${a.email}>`).join('\n') || L('（还没有接入邮箱）', '(no mailboxes connected yet)'),
     today: new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(now),
     time: new Intl.DateTimeFormat(intlLocale(), { timeZone: TZ, weekday: 'long', hour: '2-digit', minute: '2-digit' }).format(now),
     tz: TZ,
+    responseLanguage: assistantResponseLanguage(settings.assistantLanguage, currentLocale()),
   });
+  return withAssistantInstructions(system, settings.assistantInstructions);
 }
 
 // ---- 两种接口的对话循环 ----

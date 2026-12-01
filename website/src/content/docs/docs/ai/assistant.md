@@ -44,6 +44,10 @@ One question can take several tool calls — for example, searching for finance 
 - **History**: conversations are saved and titled automatically; click the title to switch or delete them. The panel can be expanded into a larger window
 - `Shift + Enter` adds a new line, and you can stop an answer at any time
 
+## Assistant preferences
+
+Under **AI → Models → AI assistant**, choose a response language independently of the interface. Follow the interface (the default), follow the language of the latest question, or select a specific language such as Russian. You can also save up to 4,000 characters of custom instructions, for example to prioritize deadlines or summarize in a particular format. Clear the field to restore the default behavior. These preferences apply to the web assistant, not automated mail analysis, reports or external MCP agents. Do not include secrets in the instructions; they are sent to the configured model.
+
 ## Boundaries
 
 - The assistant **drafts but never sends**: anything it writes goes to **Drafts → Awaiting approval** and is sent only after you confirm

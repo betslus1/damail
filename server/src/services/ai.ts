@@ -10,6 +10,7 @@ import { setAnthropicUsage, setOpenAIResponsesUsage, setOpenAIUsage, trackAi, ty
 import { RetryableError } from './jobs.js';
 import { parseRetryAfter, RateLimitError } from './ai-limit.js';
 import { getSystemLocale, L, t } from '../i18n/index.js';
+import type { AssistantLanguage } from '../catalog/assistant-preferences.js';
 import { CATEGORIES, categoryLines, categoryName, prompt } from './catalog.js';
 
 export { CATEGORIES } from './catalog.js';
@@ -54,6 +55,8 @@ export type AiSettings = {
   assistantChannelId: string | null;
   assistantModel: string | null;
   assistantEffort: Effort | null;
+  assistantLanguage: AssistantLanguage;
+  assistantInstructions: string;
   // 一键翻译的渠道和模型，null 表示跟随默认；目标语言是给模型看的语言名
   translateChannelId: string | null;
   translateModel: string | null;
@@ -90,6 +93,8 @@ const DEFAULT_SETTINGS: AiSettings = {
   assistantChannelId: null,
   assistantModel: null,
   assistantEffort: null,
+  assistantLanguage: '',
+  assistantInstructions: '',
   translateChannelId: null,
   translateModel: null,
   // 新装时按系统语言给默认值（见 getAiSettings）
@@ -145,14 +150,22 @@ export async function getAiSettings(): Promise<AiSettings> {
 
 /** 渠道的 apiKey 传 undefined 表示保持不变（按 id 对应已保存的渠道），传空字符串表示清除 */
 export async function saveAiSettings(
-  next: Omit<AiSettings, 'channels'> & { channels: Array<Omit<AiChannel, 'apiKey' | 'concurrency'> & { apiKey?: string; concurrency?: number | null }> },
+  next: Omit<AiSettings, 'channels' | 'assistantLanguage' | 'assistantInstructions'> &
+    Partial<Pick<AiSettings, 'assistantLanguage' | 'assistantInstructions'>> & {
+      channels: Array<Omit<AiChannel, 'apiKey' | 'concurrency'> & { apiKey?: string; concurrency?: number | null }>;
+    },
 ) {
   const current = await getAiSettings();
   const channels: StoredChannel[] = next.channels.map(({ apiKey, ...ch }) => {
     const key = apiKey === undefined ? (current.channels.find((c) => c.id === ch.id)?.apiKey ?? null) : apiKey || null;
     return { ...ch, ...(key ? { apiKeyEnc: encryptSecret(key) } : {}) };
   });
-  const value = { ...next, channels };
+  const value = {
+    ...next,
+    assistantLanguage: next.assistantLanguage ?? current.assistantLanguage,
+    assistantInstructions: next.assistantInstructions ?? current.assistantInstructions,
+    channels,
+  };
   await db
     .insert(settings)
     .values({ key: 'ai', value })

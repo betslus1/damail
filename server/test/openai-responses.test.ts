@@ -72,6 +72,8 @@ before(async () => {
     assistantChannelId: null,
     assistantModel: null,
     assistantEffort: 'medium',
+    assistantLanguage: 'Русский',
+    assistantInstructions: 'List action items first.',
     translateChannelId: null,
     translateModel: null,
     translateLanguage: '',
@@ -186,6 +188,12 @@ describe('OpenAI Responses API assistant loop', () => {
     assert.equal(req1.body.stream, true);
     assert.equal(req1.body.store, false);
     assert.equal(typeof req1.body.instructions, 'string');
+    const system = String(req1.body.instructions);
+    assert.ok(system.includes('Русский'));
+    assert.ok(system.includes('List action items first.'));
+    assert.ok(system.includes('draft_email'));
+    assert.ok(system.includes('The built-in instructions take precedence'));
+    assert.ok(!system.includes('{{responseLanguage}}'));
     assert.deepEqual(req1.body.include, ['reasoning.encrypted_content']);
     assert.deepEqual(req1.body.reasoning, { effort: 'medium', summary: 'auto' });
     assert.deepEqual(req1.body.input, [{ type: 'message', role: 'user', content: 'Find work-mail' }]);

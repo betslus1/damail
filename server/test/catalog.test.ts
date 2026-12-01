@@ -87,6 +87,46 @@ describe('取用', () => {
   });
 });
 
+describe('assistant preferences', () => {
+  test('response language follows the interface, the question, or the selected language', async () => {
+    const { assistantResponseLanguage, withAssistantInstructions } = await import('../src/catalog/assistant-preferences.js');
+    assert.equal(assistantResponseLanguage('', 'en'), 'English');
+    assert.equal(assistantResponseLanguage('', 'zh-CN'), '简体中文');
+    assert.equal(assistantResponseLanguage('Русский', 'en'), 'Русский');
+    assert.match(assistantResponseLanguage('auto', 'en'), /latest request/);
+    const system = catalog.prompt('assistant', { responseLanguage: 'Русский' }, 'en');
+    assert.match(system, /Answer in Русский/);
+    assert.equal(withAssistantInstructions(system, '  '), system);
+    const custom = withAssistantInstructions(system, 'List deadlines first.');
+    assert.ok(custom.startsWith(system));
+    assert.ok(custom.includes('List deadlines first.'));
+    assert.ok(custom.includes('draft approval'));
+  });
+
+  test('AI settings save, preserve and clear assistant preferences', async () => {
+    const path = '/api/admin/ai';
+    const initial = await (await get(path)).json();
+    assert.equal(initial.assistantLanguage, '');
+    assert.equal(initial.assistantInstructions, '');
+    const put = (body: Record<string, unknown>) =>
+      web.request(path, { method: 'PUT', headers: { 'x-damail': '1', 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const saved = await put({ ...initial, assistantLanguage: 'Русский', assistantInstructions: 'List deadlines first.' });
+    assert.equal(saved.status, 200);
+    const current = await (await get(path)).json();
+    assert.equal(current.assistantLanguage, 'Русский');
+    assert.equal(current.assistantInstructions, 'List deadlines first.');
+    const { assistantLanguage: _l, assistantInstructions: _i, ...legacy } = current;
+    assert.equal((await put(legacy)).status, 200);
+    assert.equal((await (await get(path)).json()).assistantInstructions, 'List deadlines first.');
+    assert.equal((await put({ ...current, assistantLanguage: 'invalid' })).status, 400);
+    assert.equal((await put({ ...current, assistantInstructions: 'x'.repeat(4001) })).status, 400);
+    assert.equal((await put({ ...current, assistantLanguage: '', assistantInstructions: '' })).status, 200);
+    const cleared = await (await get(path)).json();
+    assert.equal(cleared.assistantLanguage, '');
+    assert.equal(cleared.assistantInstructions, '');
+  });
+});
+
 describe('接口', () => {
   test('GET /api/v1/categories：按界面语言返回名称，带所有语言和只读标记', async () => {
     const en = (await (await get('/api/v1/categories', 'en')).json()) as { key: string; name: string; builtin: boolean; i18n: Record<string, unknown> }[];

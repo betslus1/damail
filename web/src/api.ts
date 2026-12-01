@@ -452,6 +452,8 @@ export type AiSettings = {
   assistantChannelId: string | null;
   assistantModel: string | null;
   assistantEffort: AiEffort | null;
+  assistantLanguage: string;
+  assistantInstructions: string;
   translateChannelId: string | null;
   translateModel: string | null;
   translateLanguage: string;
