@@ -4474,3 +4474,242 @@ a.app-logo:focus-visible {
     font-size: 16px;
   }
 }
+
+/* Mobile Safari: lock the app viewport, not its inner scrollable content.
+   Do not cancel touch events or disable pinch zoom. */
+@media (max-width: 767px) {
+  html.damail-mobile, html.damail-mobile body, html.damail-mobile #root {
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  html.damail-mobile {
+    -webkit-text-size-adjust: 100%;
+  }
+  .app-shell.mobile.ant-layout {
+    --mobile-nav-space: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+    width: 100%;
+    max-width: 100%;
+    height: var(--mobile-viewport-height, 100dvh) !important;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .app-shell.mobile .app-canvas,
+  .app-shell.mobile .app-page,
+  .mail-page,
+  .mail-single-pane,
+  .thread-reader,
+  .thread-list,
+  .message-card,
+  .message-content,
+  .email-body {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .app-shell.mobile .app-canvas,
+  .app-shell.mobile .app-page,
+  .mail-page,
+  .mail-single-pane {
+    overflow: hidden;
+  }
+  .app-shell.mobile .app-page {
+    animation: none;
+    min-height: 0;
+  }
+  .thread-reader {
+    overflow-x: hidden !important;
+    overflow-y: auto;
+    overscroll-behavior-x: none;
+    overflow-wrap: anywhere;
+  }
+  .thread-list, .thread-item, .mobile-nav {
+    touch-action: pan-y pinch-zoom;
+  }
+  .thread-list, .assistant-main, .mobile-menu-drawer .ant-drawer-body {
+    overscroll-behavior-x: none;
+  }
+  .mobile-nav {
+    height: var(--mobile-nav-space);
+    min-height: var(--mobile-nav-space);
+    width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  .mobile-nav button {
+    overflow: hidden;
+    min-width: 0;
+  }
+  .mobile-nav .mobile-compose .anticon {
+    color: #fff;
+    background: var(--ant-color-primary);
+    border-radius: 9px;
+    padding: 6px;
+    font-size: 19px;
+  }
+  .mobile-nav .mobile-compose:disabled .anticon { opacity: .5; }
+  .mobile-mail-header {
+    flex: none;
+    min-width: 0;
+    padding: 6px 12px 0;
+    background: var(--ant-color-bg-container);
+  }
+  .mobile-mail-brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    height: 48px;
+  }
+  .mobile-mail-brand .ant-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding-inline: 5px;
+  }
+  .mobile-brand-button.ant-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 21px;
+    padding-left: 0;
+  }
+  .mobile-brand-button .app-logo { flex: none; width: 29px; height: 29px; }
+  .mobile-mail-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 3px 0 0;
+    border: 0;
+    background: none;
+    color: var(--ant-color-text);
+    font: inherit;
+    font-weight: 700;
+    font-size: 24px;
+    text-align: start;
+  }
+  .mobile-mail-title > span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .mobile-mail-title > .anticon { flex: none; font-size: 14px; }
+  .mail-search-header { padding: 6px 12px 9px !important; min-width: 0; }
+  .mail-search-box { width: 100%; max-width: 100% !important; }
+  .mail-search.ant-input-affix-wrapper { height: 42px; min-width: 0; }
+  .mail-search input { min-width: 0; font-size: 16px; }
+  .search-panel {
+    max-height: min(320px, 48dvh);
+    max-width: 100%;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+  }
+  .search-help { width: min(620px, calc(100vw - 32px)); }
+  .search-conditions { max-width: 100%; overscroll-behavior-x: contain; }
+  .thread-toolbar { min-width: 0; max-width: 100%; overflow: hidden; }
+  .thread-desktop-hint { display: none; }
+  .thread-batch-actions { min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+  .thread-item { max-width: 100%; box-sizing: border-box; }
+  .thread-item .thread-body { min-width: 0; overflow: hidden; }
+  .thread-item .thread-lead { width: 42px; height: 42px; }
+  .thread-item .thread-lead > * { max-width: 100%; }
+  .thread-item .line { max-width: 100%; }
+  .thread-item .thread-subject { min-width: 0; }
+  .thread-item .thread-tags { max-width: 40%; }
+  .reader-header { justify-content: space-between; padding: 6px 10px 10px !important; }
+  .reader-header > .ant-btn { order: 0; flex: none; }
+  .reader-header > .reader-actions { order: 1; flex: 1 1 0; min-width: 0; }
+  .reader-header > .ant-typography {
+    order: 2;
+    flex: 0 0 100% !important;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .reader-actions .ant-btn { flex: none; width: 40px; height: 44px; }
+  .message-content { padding-inline: 4px; }
+  .message-content > *, .message-head > * { max-width: 100%; }
+  .message-where, .insight-card { overflow-wrap: anywhere; min-width: 0; }
+  .message-reply-actions .ant-btn { min-height: 44px; max-width: 100%; }
+  .remote-blocked { flex-wrap: wrap; overflow-wrap: anywhere; }
+  /* A 1px preferred width plus 100% minimum prevents Safari from using an
+     email iframe's intrinsic (potentially very wide) document width. */
+  .email-frame { width: 1px; min-width: 100%; max-width: 100%; }
+  .app-shell.mobile .assistant-dock.floating {
+    bottom: var(--mobile-nav-space);
+    min-width: 0;
+    max-width: 100%;
+  }
+  .app-shell.mobile .assistant-main, .app-shell.mobile .assistant-composer {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+  }
+  .app-shell.mobile .assistant-main { overflow: hidden; }
+  .assistant-main .ant-bubble-list,
+  .assistant-main .ant-bubble,
+  .assistant-main .ant-bubble-body,
+  .assistant-main .ant-bubble-content,
+  .assistant-answer, .assistant-md {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .assistant-user .ant-bubble-content { max-width: 100%; overflow-wrap: anywhere; }
+  .assistant-md .assistant-table, .assistant-md pre, .assistant-code {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .assistant-composer-footer, .assistant-model-controls { min-width: 0; max-width: 100%; }
+  .assistant-model-controls { flex: 1 1 0; flex-wrap: wrap; }
+  .assistant-composer-footer > :last-child { flex-shrink: 0; }
+  .assistant-sender .ant-sender-input { font-size: 16px; }
+  .assistant-sender .ant-sender-content { padding-inline: 10px; }
+  .assistant-sender .ant-sender-footer { padding-inline: 8px; }
+  .assistant-cards { gap: 6px; margin-top: 12px; }
+  .assistant-card { min-width: 0; padding: 8px; }
+  .assistant-hello { overflow-wrap: anywhere; }
+  .assistant-empty { justify-content: flex-start; }
+  .mobile-menu-drawer .ant-drawer-body { overflow-x: hidden; }
+  .mobile-menu-drawer .ant-drawer-content-wrapper { max-width: 100%; }
+  .mobile-folder-menu { min-width: 0; max-width: 100%; }
+  .mobile-section-grid button span { min-width: 0; overflow-wrap: anywhere; }
+  .compose-modal.is-narrow .ant-modal-body {
+    height: var(--mobile-viewport-height, 100dvh);
+    max-height: var(--mobile-viewport-height, 100dvh);
+  }
+  .compose-modal.is-narrow .cv-scroll,
+  .compose-modal.is-narrow .cv-paper,
+  .compose-modal.is-narrow .compose-field,
+  .compose-modal.is-narrow .compose-form,
+  .compose-modal.is-narrow .cv-foot {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .compose-modal.is-narrow .cv-scroll { overflow-x: hidden; }
+  .compose-modal.is-narrow .cv-fields { --compose-pad: 10px; }
+  .compose-modal.is-narrow .cv-foot { padding-inline: 8px; }
+  .compose-modal.is-narrow .rich-editor .ProseMirror {
+    min-width: 0; max-width: 100%; overflow-wrap: anywhere; font-size: 16px;
+  }
+  .compose-modal.is-narrow .rich-editor .ProseMirror img { max-width: 100%; height: auto; }
+  .compose-modal.is-narrow .rich-editor .ProseMirror .tableWrapper {
+    max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain;
+  }
+  .app-shell.mobile .ant-table-wrapper { min-width: 0; max-width: 100%; }
+  .app-shell.mobile .ant-table-content, .app-shell.mobile .ant-table-body {
+    max-width: 100%; overscroll-behavior-x: contain;
+  }
+  /* Keep the composer and send controls visible while the keyboard is open. */
+  html.damail-keyboard .app-shell.mobile { --mobile-nav-space: 0px; }
+  html.damail-keyboard .mobile-nav { display: none; }
+  html.damail-keyboard .compose-modal.is-narrow .ant-modal-body { padding-bottom: 0; }
+}
+@media (max-width: 359px) {
+  .mobile-nav button { font-size: 10px; }
+  .assistant-cards { grid-template-columns: minmax(0, 1fr); }
+  .reader-actions .ant-btn { width: 36px; }
+}

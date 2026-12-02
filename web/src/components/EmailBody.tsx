@@ -36,6 +36,7 @@ function buildSrcDoc(message: MessageDetail, allowRemote: boolean) {
   const csp = `default-src 'none'; img-src 'self' data:${remote}; style-src 'unsafe-inline'${remote}; font-src data:${remote}; media-src 'self'${remote}`;
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <base target="_blank">
 <style>
   html,body{margin:0;padding:0;background:#fff}
@@ -44,7 +45,15 @@ function buildSrcDoc(message: MessageDetail, allowRemote: boolean) {
   table{max-width:100%}
   blockquote{margin:0 0 0 8px;padding-left:12px;border-left:3px solid #ddd;color:#555}
   a{color:#1677ff}
-</style></head><body>${clean}</body></html>`;
+  /* Contain fixed-width email templates in the sandbox, not the application viewport. */
+  @media(max-width:600px){
+    html,body{width:100%;max-width:100%;overflow-x:hidden;box-sizing:border-box;overscroll-behavior-x:none}
+    body{padding:10px;font-size:15px;-webkit-text-size-adjust:100%}
+    .damail-email-content{display:flow-root;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;overflow-wrap:anywhere}
+    .damail-email-content img,.damail-email-content svg,.damail-email-content video{max-width:100%!important;height:auto!important}
+    .damail-email-content pre{white-space:pre-wrap;overflow-wrap:anywhere}
+  }
+</style></head><body><div class="damail-email-content">${clean}</div></body></html>`;
 }
 
 export function EmailBody({ message }: { message: MessageDetail }) {
@@ -70,7 +79,7 @@ export function EmailBody({ message }: { message: MessageDetail }) {
   };
 
   return (
-    <div>
+    <div className="email-body">
       {hasRemote && !allowRemote && (
         <div className="remote-blocked">
           <PictureOutlined />
