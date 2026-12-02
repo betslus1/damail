@@ -1,6 +1,6 @@
 import { EditOutlined, RightOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Card, Flex, Skeleton, Typography, theme } from 'antd';
+import { Alert, Button, Card, Flex, Grid, Skeleton, Typography, theme } from 'antd';
 import dayjs from 'dayjs';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
@@ -36,6 +36,7 @@ function useLatestDaily() {
 export function OverviewPage({ username }: { username: string }) {
   const navigate = useNavigate();
   const compose = useCompose();
+  const mobile = !Grid.useBreakpoint().md;
   const { token } = theme.useToken();
   const stats = useStats();
   const pending = usePendingDrafts();
@@ -56,27 +57,44 @@ export function OverviewPage({ username }: { username: string }) {
     { title: t.overview.tiles.inbox, value: st?.inboxUnreadTotal, to: '/mail', hint: t.overview.tiles.inboxHint },
   ];
 
+  const mobileTiles = [
+    { title: t.overview.mobileUnread, value: st?.inboxUnreadTotal, to: '/mail?view=unread', hint: t.overview.tiles.inboxHint },
+    { title: t.overview.mobileToday, value: st?.receivedToday, to: '/mail?view=all&q=after%3Atoday', hint: t.overview.mobileToday },
+    { title: t.overview.mobileImportant, value: st?.importantUnread, to: '/mail?view=important&filter=unread', hint: t.overview.tiles.importantHint },
+  ];
+
   return (
     <div className="overview-page">
-      <Flex justify="space-between" align="center" wrap gap={12}>
-        <div>
+      <Flex className="overview-heading" justify="space-between" align="center" wrap gap={12}>
+        <div className="overview-greeting">
           <Typography.Title level={4} style={{ margin: 0 }}>
             {t.overview.hello(greeting(), username)}
           </Typography.Title>
           <Typography.Text type="secondary" style={{ fontSize: 13 }}>
             {now.format(t.overview.dateFormat)} {t.overview.weekdays[now.day()]}
-            {st ? t.overview.receivedToday(st.receivedToday) : ''}
+            {!mobile && st ? t.overview.receivedToday(st.receivedToday) : ''}
           </Typography.Text>
         </div>
-        <Button
+        {!mobile && <Button
           type="primary"
           icon={<EditOutlined />}
           disabled={!accounts.data?.length}
           onClick={() => compose({ mode: 'new', accountId: accounts.data?.[0]?.id })}
         >
           {t.layout.compose}
-        </Button>
+        </Button>}
       </Flex>
+
+      {mobile && (
+        <div className="overview-mobile-metrics">
+          {mobileTiles.map((tile) => (
+            <button key={tile.title} type="button" className="overview-tile" title={tile.hint} onClick={() => navigate(tile.to)}>
+              <span className="overview-metric-label">{tile.title}</span>
+              <span className="overview-metric-value">{tile.value === undefined ? '–' : tile.value.toLocaleString(intlLocale())}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {broken.length > 0 && (
         <Alert
@@ -95,8 +113,8 @@ export function OverviewPage({ username }: { username: string }) {
       {report.data?.summary && (
         <Card
           size="small"
-          title={t.overview.todaySummary(dayjs(report.data.createdAt).format(t.overview.summaryTime))}
-          extra={<Typography.Link onClick={() => navigate(`/reports/${report.data!.id}`)}>{t.overview.viewDaily}</Typography.Link>}
+          title={mobile ? t.overview.mobileSummary : t.overview.todaySummary(dayjs(report.data.createdAt).format(t.overview.summaryTime))}
+          extra={<Typography.Link onClick={() => navigate(`/reports/${report.data!.id}`)}>{t.overview.viewDaily} {mobile && <RightOutlined style={{ fontSize: 10 }} />}</Typography.Link>}
           className="overview-summary"
           // 大屏时摘要按内容撑开，和下面的列表卡片分页面高度，页面本身不滚动；小屏最多露出五条，多的在卡片里滚动（见 styles.css）
           style={{ background: token.colorFillQuaternary }}
@@ -105,7 +123,7 @@ export function OverviewPage({ username }: { username: string }) {
         </Card>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+      {!mobile && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
         {tiles.map((tile) => (
           <button key={tile.title} type="button" className="overview-tile" title={tile.hint} onClick={() => navigate(tile.to)}>
             <Typography.Text type="secondary" style={{ fontSize: 13 }}>
@@ -124,9 +142,9 @@ export function OverviewPage({ username }: { username: string }) {
             </div>
           </button>
         ))}
-      </div>
+      </div>}
 
-      <div className="overview-grid">
+      {!mobile && <div className="overview-grid">
         <ThreadCard
           title={t.overview.needsReply}
           q={needsReply}
@@ -159,7 +177,7 @@ export function OverviewPage({ username }: { username: string }) {
             ))}
           </Card>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

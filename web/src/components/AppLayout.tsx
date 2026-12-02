@@ -943,22 +943,22 @@ function Shell({ username }: { username: string }) {
         <>
           <nav className="mobile-nav" aria-label={t.layout.mainNav}>
             <button type="button" className={section === 'home' && !assistantOpen ? 'active' : ''} aria-current={section === 'home' && !assistantOpen ? 'page' : undefined} onClick={() => { setAssistantOpen(false); navigate('/'); }}>
-              <HomeOutlined /><span>{t.layout.sections.home}</span>
+              <span className="mobile-nav-icon"><HomeOutlined /></span><span className="mobile-nav-label">{t.layout.sections.home}</span>
             </button>
             <button type="button" className={section === 'mail' && !assistantOpen ? 'active' : ''} aria-current={section === 'mail' && !assistantOpen ? 'page' : undefined} onClick={() => { setAssistantOpen(false); navigate('/mail'); }}>
-              <Badge dot={totalUnread > 0}><InboxOutlined /></Badge><span>{t.layout.sections.mail}</span>
+              <span className="mobile-nav-icon"><Badge dot={totalUnread > 0}><InboxOutlined /></Badge></span><span className="mobile-nav-label">{t.layout.sections.mail}</span>
             </button>
             <button type="button" className="mobile-compose" disabled={!accounts.data?.length} onClick={startCompose}>
-              <EditOutlined /><span>{t.layout.compose}</span>
+              <span className="mobile-nav-icon"><EditOutlined /></span><span className="mobile-nav-label">{t.layout.compose}</span>
             </button>
             <button type="button" className={assistantOpen ? 'active' : ''} aria-pressed={assistantOpen} onClick={() => setAssistantOpen((v) => !v)}>
-              <MessageOutlined /><span>{t.layout.railShort.assistant ?? t.layout.assistant}</span>
+              <span className="mobile-nav-icon"><MessageOutlined /></span><span className="mobile-nav-label">{t.layout.railShort.assistant ?? t.layout.assistant}</span>
             </button>
             <button type="button" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(true)}>
-              <Badge dot={pendingCount > 0 || Boolean(newRelease)}><MenuOutlined /></Badge><span>{t.layout.mobileMenu}</span>
+              <span className="mobile-nav-icon"><Badge dot={pendingCount > 0 || Boolean(newRelease)}><MenuOutlined /></Badge></span><span className="mobile-nav-label">{t.layout.mobileMenu}</span>
             </button>
           </nav>
-          <Drawer rootClassName="mobile-menu-drawer" title={t.layout.mainNav} placement="left" width="min(360px, 100vw)"
+          <Drawer rootClassName="mobile-menu-drawer" title={t.layout.mainNav} placement="left" width="min(320px, calc(100vw - 64px))" maskClosable
             open={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)}
             styles={{ body: { padding: 8 }, footer: { padding: 8 } }}
             footer={
