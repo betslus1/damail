@@ -4713,3 +4713,177 @@ a.app-logo:focus-visible {
   .assistant-cards { grid-template-columns: minmax(0, 1fr); }
   .reader-actions .ant-btn { width: 36px; }
 }
+
+/* Compact phone dashboard and equal-size tab-bar targets. */
+@media (max-width: 767px) {
+  .overview-page {
+    padding: 16px 12px 20px;
+    gap: 12px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-x: none;
+  }
+  .overview-heading { flex: none; }
+  .overview-greeting { min-width: 0; max-width: 100%; }
+  .overview-greeting .ant-typography { overflow-wrap: anywhere; }
+  .overview-greeting h4.ant-typography {
+    font-size: clamp(17px, 4.7vw, 21px);
+    line-height: 1.35;
+    margin-bottom: 4px !important;
+  }
+  .overview-mobile-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    flex: none;
+    width: 100%;
+    min-width: 0;
+  }
+  .overview-mobile-metrics .overview-tile {
+    min-width: 0;
+    min-height: 72px;
+    padding: 9px 3px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+  }
+  .overview-metric-label {
+    display: block;
+    font-size: clamp(10px, 3.05vw, 13px);
+    line-height: 1.3;
+    color: var(--ant-color-text-secondary);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .overview-metric-value {
+    font-size: 24px;
+    line-height: 1.15;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--ant-color-text);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .overview-page .overview-summary {
+    flex: none;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .overview-page .overview-summary > .ant-card-head {
+    min-height: 0;
+    padding: 10px 12px;
+  }
+  .overview-summary .ant-card-head-wrapper {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: center;
+  }
+  .overview-summary .ant-card-head-title {
+    flex: 1 1 150px;
+    min-width: 0;
+    white-space: normal;
+    font-size: 16px;
+  }
+  .overview-summary .ant-card-extra {
+    margin-inline-start: 0;
+    max-width: 100%;
+    white-space: normal;
+    font-size: 12px;
+  }
+  .overview-summary .ant-card-extra a {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-height: 32px;
+  }
+  .overview-page .overview-summary > .ant-card-body {
+    max-height: none;
+    overflow: visible;
+    padding: 12px;
+    line-height: 1.55;
+  }
+  .overview-summary .md ul, .overview-summary .md ol { padding-inline-start: 20px; }
+  .overview-summary .md li + li { margin-top: 8px; }
+  .overview-summary .md pre, .overview-summary .md table {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  /* Fixed equal icon and label rows; the compose icon no longer grows its
+     grid item and clips the text at the bottom of the bar. */
+  .app-shell.mobile.ant-layout { --mobile-nav-height: 72px; }
+  .mobile-nav {
+    grid-template-rows: minmax(0, 1fr);
+    gap: 2px;
+    align-items: stretch;
+    padding: 5px 4px calc(5px + env(safe-area-inset-bottom, 0px));
+  }
+  .mobile-nav button {
+    display: grid;
+    grid-template-rows: 32px 16px;
+    justify-items: center;
+    align-content: center;
+    align-items: center;
+    gap: 4px;
+    padding: 0 1px;
+    min-height: 0;
+    height: 100%;
+    font-size: 11px;
+    line-height: 16px;
+    box-sizing: border-box;
+    overflow: visible;
+  }
+  .mobile-nav button > .mobile-nav-icon {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    overflow: visible;
+    border-radius: 9px;
+  }
+  .mobile-nav .mobile-nav-icon .anticon { font-size: 22px; line-height: 1; }
+  .mobile-nav .mobile-compose .mobile-nav-icon {
+    color: #fff;
+    background: var(--ant-color-primary);
+  }
+  .mobile-nav .mobile-compose .mobile-nav-icon .anticon {
+    padding: 0;
+    background: none;
+    border-radius: 0;
+    font-size: 21px;
+  }
+  .mobile-nav button > .mobile-nav-label {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    font-size: inherit;
+    line-height: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mobile-menu-drawer .ant-drawer-content-wrapper {
+    max-width: calc(100vw - 64px);
+  }
+  .mobile-menu-drawer .ant-drawer-mask { touch-action: manipulation; }
+  .mobile-menu-drawer .mobile-section-grid {
+    gap: 3px;
+  }
+  .mobile-menu-drawer .mobile-section-grid button {
+    font-size: 13px;
+    padding-inline: 5px;
+  }
+  .mobile-menu-drawer .mobile-section-grid .anticon { font-size: 16px; }
+  .mobile-menu-drawer .mobile-section-grid button span { overflow-wrap: anywhere; }
+}
+@media (max-width: 359px) {
+  .mobile-nav button { font-size: 10px; }
+  .overview-page { padding-inline: 8px; }
+  .overview-mobile-metrics { gap: 4px; }
+}
