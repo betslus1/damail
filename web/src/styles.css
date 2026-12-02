@@ -4355,3 +4355,122 @@ a.app-logo:focus-visible {
   word-break: break-word;
   font-family: var(--ant-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace);
 }
+
+/* Phone layout: keep navigation outside the scrollable mail canvas. */
+.mobile-nav { display: none; }
+@media (max-width: 767px) {
+  .app-shell.mobile.ant-layout {
+    --mobile-nav-height: 64px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh !important;
+    min-height: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  .app-shell.mobile .app-canvas.ant-layout-content {
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .mobile-nav {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: stretch;
+    min-height: var(--mobile-nav-height);
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+    background: var(--ant-color-bg-container);
+    border-top: 1px solid var(--ant-color-split);
+    z-index: 901;
+  }
+  .mobile-nav button, .mobile-section-grid button {
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ant-color-text-secondary);
+    font: inherit;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+    min-height: 48px;
+    padding: 5px 3px;
+  }
+  .mobile-nav button { flex-direction: column; font-size: 11px; }
+  .mobile-nav button > span:not(.anticon):not(.ant-badge) {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .mobile-nav .anticon { font-size: 21px; }
+  .mobile-nav button.active, .mobile-section-grid button.active {
+    color: var(--ant-color-primary);
+    background: var(--ant-color-primary-bg);
+  }
+  .mobile-nav button.mobile-compose:not(:disabled) { color: var(--ant-color-primary); }
+  .mobile-nav button:disabled { opacity: .45; cursor: default; }
+  .mobile-nav button:focus-visible, .mobile-section-grid button:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: -2px;
+  }
+  .mobile-menu-drawer .ant-drawer-header { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+  .mobile-menu-drawer .ant-drawer-footer { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important; }
+  .mobile-section-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding-bottom: 10px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--ant-color-split);
+  }
+  .mobile-section-grid button { justify-content: flex-start; padding-inline: 8px; text-align: start; }
+  .mobile-section-grid .anticon { flex: none; font-size: 18px; }
+  .mobile-folder-menu .ant-menu-item, .mobile-folder-menu .ant-menu-submenu-title { min-height: 44px; }
+  .app-shell.mobile .assistant-dock.floating {
+    position: absolute;
+    inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px);
+    width: auto;
+    height: auto;
+    animation: none;
+  }
+  .app-shell.mobile .assistant-main {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .assistant-history { width: min(280px, calc(100vw - 56px)); }
+  .assistant-head-btn.ant-btn { width: 44px; height: 44px; }
+  .assistant-composer { padding-inline: 8px; }
+  .mail-search-header.is-reading { display: none !important; }
+  .reader-header { flex-wrap: wrap; gap: 4px !important; }
+  .reader-header > .ant-btn { min-width: 44px; min-height: 44px; }
+  .reader-actions { flex: 0 0 100%; justify-content: flex-end; flex-wrap: wrap; }
+  .reader-actions .ant-btn { width: 44px; height: 44px; }
+  .thread-list .thread-item { margin-inline: 2px 6px; padding-block: 12px; }
+  .overview-grid { grid-template-columns: minmax(0, 1fr); }
+  .compose-modal.is-narrow .ant-modal-body {
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .compose-modal .cv-head-icons .ant-btn { width: 44px; height: 44px; }
+  /* 16px input text prevents iOS from zooming the entire page on focus. */
+  .app-shell.mobile input, .app-shell.mobile textarea,
+  .compose-modal.is-narrow input, .compose-modal.is-narrow textarea,
+  .mobile-menu-drawer input, .mobile-menu-drawer textarea {
+    font-size: 16px;
+  }
+}

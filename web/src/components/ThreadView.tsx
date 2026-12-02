@@ -401,6 +401,7 @@ export function ThreadView({
       <Flex
         align="center"
         gap={12}
+        className="reader-header"
         style={{
           padding: onBack ? '10px 12px' : '14px 20px',
           position: 'sticky',

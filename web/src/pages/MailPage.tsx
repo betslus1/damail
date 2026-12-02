@@ -108,7 +108,7 @@ export function MailPage() {
 
   return (
     <Flex vertical style={{ height: '100%' }}>
-      <Flex align="center" gap={12} style={{ padding: '10px 16px', borderBottom: `1px solid ${token.colorSplit}`, flex: 'none' }}>
+      <Flex className={`mail-search-header${selected ? ' is-reading' : ''}`} align="center" gap={12} style={{ padding: '10px 16px', borderBottom: `1px solid ${token.colorSplit}`, flex: 'none' }}>
         {!narrow && (
           <Typography.Title level={5} ellipsis style={{ margin: 0, minWidth: 0, flex: '0 1 auto', maxWidth: 280 }}>
             {title}
@@ -118,7 +118,7 @@ export function MailPage() {
       </Flex>
       {/* 搜索条件标签；侧栏点进来的单个分类、标签筛选标题已经写明，不再重复 */}
       {searching && !aiMode && (
-        <div style={{ padding: '6px 16px', borderBottom: `1px solid ${token.colorSplit}`, flex: 'none' }}>
+        <div className={`mail-search-header${selected ? ' is-reading' : ''}`} style={{ padding: '6px 16px', borderBottom: `1px solid ${token.colorSplit}`, flex: 'none' }}>
           <SearchConditions q={q} onChange={(next) => onSearch(next, false)} />
         </div>
       )}

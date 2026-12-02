@@ -2,8 +2,12 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%231677ff' d='M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2m0 4-8 5-8-5V6l8 5 8-5z'/></svg>" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="theme-color" content="#1677ff" />
     <title>DaMail</title>
     <script>
       // 先按保存的外观设置明暗、主题色、组件大小、圆角、边框、玻璃效果和动画，避免脚本加载前闪一下（规则同 src/lib/theme.ts）
@@ -23,7 +27,7 @@
           var border = localStorage.getItem('damail.border');
           document.documentElement.dataset.border = border === 'soft' || border === 'strong' ? border : 'normal';
           var locale = localStorage.getItem('damail.locale');
-          document.documentElement.lang = locale === 'en' || locale === 'zh-CN' ? locale : /^zh/i.test(navigator.language) ? 'zh-CN' : 'en';
+          document.documentElement.lang = locale === 'en' || locale === 'zh-CN' || locale === 'ru' ? locale : /^zh/i.test(navigator.language) ? 'zh-CN' : /^ru/i.test(navigator.language) ? 'ru' : 'en';
           var size = localStorage.getItem('damail.size');
           document.documentElement.dataset.size = size === 'small' || size === 'large' ? size : 'middle';
           document.documentElement.dataset.glass = localStorage.getItem('damail.glass') === 'off' ? 'off' : 'on';
