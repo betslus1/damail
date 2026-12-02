@@ -359,26 +359,54 @@ describe('退出登录', () => {
 });
 
 describe('会话签发和退出登录的保护', () => {
-  test('登录校验密码期间密码被改了，用旧密码登录不签发会话', async () => {
+  test('登录读取旧密码哈希后密码被改了，用旧密码登录不签发会话', async (t) => {
     const { hashPassword } = await import('../src/lib/crypto.js');
     const { eq, sql } = await import('drizzle-orm');
     const { users } = env.schema;
-    const bob = await env.db.query.users.findFirst({ where: (u, { eq }) => eq(u.username, 'bob') });
+    const userQueries = env.db.query.users;
+    const bob = await userQueries.findFirst({ where: (u, { eq }) => eq(u.username, 'bob') });
+    assert.ok(bob);
     const newHash = await hashPassword('another password 123');
     const login = new Browser(env.base);
-    const pending = login.request('/api/auth/login', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ username: 'bob', password: PASSWORD }),
-    });
-    // 登录已经读出用户、正在校验旧密码时，密码被改掉（改密码会让纪元加一）
-    await new Promise((r) => setTimeout(r, 10));
-    await env.db.update(users).set({ passwordHash: newHash, sessionEpoch: sql`${users.sessionEpoch} + 1` }).where(eq(users.id, bob!.id));
-    const res = await pending;
-    assert.equal(res.status, 401);
-    assert.equal((await login.request('/api/v1/accounts')).status, 401);
-    // 恢复原密码，纪元再加一保持「纪元相同 = 密码哈希相同」
-    await env.db.update(users).set({ passwordHash: bob!.passwordHash, sessionEpoch: sql`${users.sessionEpoch} + 1` }).where(eq(users.id, bob!.id));
+
+    // Synchronize on the actual database read instead of guessing how long
+    // HTTP dispatch and scrypt take. Run the real query, change the password
+    // in the test database, then return the stale row to the login handler.
+    // The second read (inside issueSession) remains a real, unmodified query.
+    const findFirst = userQueries.findFirst.bind(userQueries);
+    let intercepted = false;
+    let changed = false;
+    const intercept = ((config: Parameters<typeof findFirst>[0]) => {
+      const query = findFirst(config);
+      if (intercepted) return query;
+      intercepted = true;
+      const execute = query.execute.bind(query);
+      query.execute = async () => {
+        const snapshot = await execute();
+        assert.deepEqual(snapshot, bob, 'login must have read the original user row');
+        await env.db.update(users).set({ passwordHash: newHash, sessionEpoch: sql`${users.sessionEpoch} + 1` }).where(eq(users.id, bob.id));
+        changed = true;
+        return snapshot;
+      };
+      return query;
+    }) as typeof userQueries.findFirst;
+    const hook = t.mock.method(userQueries, 'findFirst', intercept);
+    try {
+      const res = await login.request('/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username: 'bob', password: PASSWORD }),
+      });
+      assert.ok(changed, 'password must change after the original row is read');
+      assert.equal(res.status, 401);
+      assert.equal(login.cookies.has('dm_session'), false);
+      assert.equal((await login.request('/api/v1/accounts')).status, 401);
+    } finally {
+      hook.mock.restore();
+      // Restore even on assertion failure so subsequent login/logout tests
+      // are independent. Never roll the session epoch backwards.
+      await env.db.update(users).set({ passwordHash: bob.passwordHash, sessionEpoch: sql`${users.sessionEpoch} + 1` }).where(eq(users.id, bob.id));
+    }
   });
 
   test('退出登录不带 x-damail 头会被拒绝，会话不受影响', async () => {
