@@ -34,6 +34,7 @@ import {
   StarOutlined,
   UserOutlined,
   MenuFoldOutlined,
+  MenuOutlined,
   MessageOutlined,
   MenuUnfoldOutlined,
   UnorderedListOutlined,
@@ -53,7 +54,7 @@ import {
   HistoryOutlined,
 } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { App as AntApp, Avatar, Badge, Button, ConfigProvider, Dropdown, Flex, Layout, Menu, Tooltip, theme, type MenuProps } from 'antd';
+import { App as AntApp, Avatar, Badge, Button, ConfigProvider, Drawer, Dropdown, Flex, Grid, Layout, Menu, Tooltip, theme, type MenuProps } from 'antd';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { api, type AccountSummary, type CurrentUser, type Folder } from '../api';
@@ -241,6 +242,9 @@ function Shell({ username }: { username: string }) {
   const [params] = useSearchParams();
   const qc = useQueryClient();
   const [collapsed, setCollapsed] = useState(loadCollapsed);
+  const mobile = !Grid.useBreakpoint().md;
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  useEffect(() => { if (!mobile) setMobileMenuOpen(false); }, [mobile]);
   // 手动收起/展开记在本地；窗口变窄时自动收起的不记
   const toggleCollapsed = (next: boolean) => {
     setCollapsed(next);
@@ -266,7 +270,7 @@ function Shell({ username }: { username: string }) {
     writeAssistantPref(ASSISTANT_EXPANDED_KEY, v ? '1' : null);
     setAssistantExpanded(v);
   };
-  const assistantFull = assistantOpen && assistantExpanded;
+  const assistantFull = !mobile && assistantOpen && assistantExpanded;
   // 展开时跳到别的页面（点引用的邮件、点图标栏）就收成小窗，让出内容区
   const navKey = location.pathname + location.search;
   const lastNav = useRef(navKey);
@@ -275,8 +279,9 @@ function Shell({ username }: { username: string }) {
   useEffect(() => {
     if (lastNav.current === navKey) return;
     lastNav.current = navKey;
-    if (fullRef.current) expandAssistant(false);
-  }, [navKey]);
+    if (mobile) setAssistantOpen(false);
+    else if (fullRef.current) expandAssistant(false);
+  }, [navKey, mobile]);
   const accounts = useAccounts();
   const folders = useFolders();
   const stats = useStats();
@@ -720,7 +725,9 @@ function Shell({ username }: { username: string }) {
   );
 
   return (
-    <Layout hasSider className="app-shell" style={{ height: '100%' }}>
+    <Layout hasSider={!mobile} className={`app-shell${mobile ? ' mobile' : ''}`} style={{ height: '100%' }}>
+      {!mobile && <>
+
       <Flex
         vertical
         align="center"
@@ -922,13 +929,73 @@ function Shell({ username }: { username: string }) {
           />
         )}
       </Layout.Sider>
+      </>}
       <Layout.Content className="app-canvas" style={{ minWidth: 0, display: assistantFull ? 'none' : undefined }}>
         {/* 按分区重建：切换分区时新页面淡入、轻轻上移，避免整块内容瞬间替换显得闪 */}
         <div key={section} className="app-page">
           <Outlet />
         </div>
       </Layout.Content>
-      <Assistant open={assistantOpen} expanded={assistantExpanded} username={username} onClose={() => setAssistantOpen(false)} onExpand={expandAssistant} />
+      <Assistant open={assistantOpen} expanded={!mobile && assistantExpanded} mobile={mobile} username={username} onClose={() => setAssistantOpen(false)} onExpand={expandAssistant} />
+      {mobile && (
+        <>
+          <nav className="mobile-nav" aria-label={t.layout.mainNav}>
+            <button type="button" className={section === 'home' && !assistantOpen ? 'active' : ''} aria-current={section === 'home' && !assistantOpen ? 'page' : undefined} onClick={() => { setAssistantOpen(false); navigate('/'); }}>
+              <HomeOutlined /><span>{t.layout.sections.home}</span>
+            </button>
+            <button type="button" className={section === 'mail' && !assistantOpen ? 'active' : ''} aria-current={section === 'mail' && !assistantOpen ? 'page' : undefined} onClick={() => { setAssistantOpen(false); navigate('/mail'); }}>
+              <Badge dot={totalUnread > 0}><InboxOutlined /></Badge><span>{t.layout.sections.mail}</span>
+            </button>
+            <button type="button" className="mobile-compose" disabled={!accounts.data?.length} onClick={startCompose}>
+              <EditOutlined /><span>{t.layout.compose}</span>
+            </button>
+            <button type="button" className={assistantOpen ? 'active' : ''} aria-pressed={assistantOpen} onClick={() => setAssistantOpen((v) => !v)}>
+              <MessageOutlined /><span>{t.layout.railShort.assistant ?? t.layout.assistant}</span>
+            </button>
+            <button type="button" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(true)}>
+              <Badge dot={pendingCount > 0 || Boolean(newRelease)}><MenuOutlined /></Badge><span>{t.layout.mobileMenu}</span>
+            </button>
+          </nav>
+          <Drawer rootClassName="mobile-menu-drawer" title={t.layout.mainNav} placement="left" width="min(360px, 100vw)"
+            open={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)}
+            styles={{ body: { padding: 8 }, footer: { padding: 8 } }}
+            footer={
+              <Flex vertical gap={6}>
+                <Button block icon={<UserOutlined />} onClick={() => { setMobileMenuOpen(false); setSettingsOpen(true); }}>{t.layout.accountSettings}</Button>
+                <Button block danger icon={<LogoutOutlined />} onClick={() => { setMobileMenuOpen(false); void logout(); }}>{t.layout.logout}</Button>
+              </Flex>
+            }>
+            <div className="mobile-section-grid">
+              {SECTIONS.map((x) => (
+                <button key={x.key} type="button" className={section === x.key ? 'active' : ''} aria-current={section === x.key ? 'page' : undefined}
+                  onClick={() => {
+                    setAssistantOpen(false);
+                    if (x.key !== section) navigate(lastPath.current[x.key]);
+                    if (!hasPanel(x.key)) setMobileMenuOpen(false);
+                  }}>
+                  {x.icon}<span>{t.layout.sections[x.key]}</span>
+                </button>
+              ))}
+            </div>
+            {hasPanel(section) && (
+              <ConfigProvider theme={{ components: { Menu: navMenuTokens(componentSize, radiusScale) } }}>
+                <Menu id="app-nav" className="app-nav mobile-folder-menu" mode="inline"
+                  items={items[section]} selectedKeys={[pendingKey ?? selectedKey]}
+                  openKeys={[
+                    ...openKeys,
+                    ...(selectedKey.startsWith('cat:') && !openKeys.includes('cats') ? ['cats'] : []),
+                    ...(selectedKey.startsWith('lbl:') && !openKeys.includes('lbls') ? ['lbls'] : []),
+                  ]}
+                  onOpenChange={onOpenChange}
+                  onContextMenu={onNavContextMenu}
+                  onClick={(info) => { setAssistantOpen(false); onClick(info); setMobileMenuOpen(false); }}
+                  style={{ borderInlineEnd: 0 }}
+                />
+              </ConfigProvider>
+            )}
+          </Drawer>
+        </>
+      )}
       <NavContextMenu target={navMenu} onClose={closeNavMenu} />
       <AccountSettingsModal open={settingsOpen} username={username} onClose={() => setSettingsOpen(false)} />
     </Layout>

@@ -70,7 +70,7 @@ function groupOf(updatedAt: string) {
 
 const threadUrl = (threadId: string) => `/mail?view=all&thread=${encodeURIComponent(threadId)}`;
 
-export default function AssistantPanel({ open, expanded, username, onClose, onExpand }: AssistantProps) {
+export default function AssistantPanel({ open, expanded, mobile = false, username, onClose, onExpand }: AssistantProps) {
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -364,9 +364,9 @@ export default function AssistantPanel({ open, expanded, username, onClose, onEx
           )}
           <Flex gap={2} style={{ flex: 'none' }}>
             {!expanded && iconButton(t.assistant.newChat, <PlusOutlined />, newChat, !canStartNew)}
-            {expanded
+            {!mobile && (expanded
               ? iconButton(t.assistant.collapse, <FullscreenExitOutlined />, () => onExpand(false))
-              : iconButton(t.assistant.expand, <FullscreenOutlined />, () => onExpand(true))}
+              : iconButton(t.assistant.expand, <FullscreenOutlined />, () => onExpand(true)))}
             {iconButton(t.assistant.close, <CloseOutlined />, onClose)}
           </Flex>
         </header>

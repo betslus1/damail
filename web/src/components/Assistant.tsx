@@ -52,6 +52,8 @@ export type AssistantProps = {
   open: boolean;
   /** 展开成占满内容区的工作区；否则是右下角的浮动小窗 */
   expanded: boolean;
+  /** On phones the floating panel fills the available screen. */
+  mobile?: boolean;
   username: string;
   onClose: () => void;
   onExpand: (expanded: boolean) => void;
