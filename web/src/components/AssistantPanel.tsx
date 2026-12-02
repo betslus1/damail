@@ -432,9 +432,9 @@ export default function AssistantPanel({ open, expanded, mobile = false, usernam
                 // 发送按钮挪到底栏右侧，和模型、思考强度排在同一行
                 suffix={false}
                 footer={(actionNode) => (
-                  <Flex align="center" justify="space-between" gap={8}>
+                  <Flex className="assistant-composer-footer" align="center" justify="space-between" gap={8}>
                     {/* 窄的时候不换行，模型名过长时省略，思考强度保持完整 */}
-                    <Flex align="center" gap={6} style={{ minWidth: 0 }}>
+                    <Flex className="assistant-model-controls" align="center" gap={6} style={{ minWidth: 0 }}>
                       {/* 按钮上只显示模型名（完整说明悬停可见、下拉里有），改过默认值时高亮成主色 */}
                       <Select
                         variant="borderless"
@@ -444,7 +444,7 @@ export default function AssistantPanel({ open, expanded, mobile = false, usernam
                         onChange={(v: string) => choose(MODEL_KEY, v, setPick)}
                         labelRender={({ value }) => (value ? String(value).split(SEP)[1] : (opts?.default.model ?? t.assistant.defaultModelPlain))}
                         popupMatchSelectWidth={false}
-                        style={{ flex: '0 1 auto', minWidth: 0, maxWidth: 200 }}
+                        style={{ flex: '0 1 auto', minWidth: 0, maxWidth: mobile ? 144 : 200 }}
                         aria-label={t.assistant.model}
                         options={[
                           { value: '', label: opts ? t.assistant.defaultModel(opts.default.model) : t.assistant.defaultModelPlain },
@@ -457,10 +457,10 @@ export default function AssistantPanel({ open, expanded, mobile = false, usernam
                         variant="borderless"
                         className={`assistant-chip${effortValue ? ' assistant-chip-on' : ''}`}
                         prefix={<BulbOutlined />}
-                        style={{ flex: 'none' }}
+                        style={{ flex: mobile ? '0 1 auto' : 'none', minWidth: 0, maxWidth: mobile ? 116 : undefined }}
                         value={effortValue}
                         onChange={(v: string) => choose(EFFORT_KEY, v, setEffort)}
-                        labelRender={({ value }) => t.assistant.effortChip(value ? t.assistant.effort[value as AiEffort] : null)}
+                        labelRender={({ value }) => mobile ? (value ? t.assistant.effort[value as AiEffort] : t.aiSettings.default) : t.assistant.effortChip(value ? t.assistant.effort[value as AiEffort] : null)}
                         popupMatchSelectWidth={false}
                         aria-label={t.assistant.effortLabel}
                         options={[

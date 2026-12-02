@@ -73,6 +73,7 @@ import { NavContextMenu, type NavMenuTarget } from './NavContextMenu';
 import { SenderAvatar } from './SenderAvatar';
 import { CHANGELOG_PATH, useUpdateNotice } from './UpdateNotice';
 import { APP_VERSION } from '../lib/about';
+import { useMobileViewport } from '../hooks/useMobileViewport';
 import { RADIUS, useComponentSize, useRadius, type SizeKey } from '../lib/theme';
 
 const OPEN_KEYS = 'damail.sider.open';
@@ -243,6 +244,7 @@ function Shell({ username }: { username: string }) {
   const qc = useQueryClient();
   const [collapsed, setCollapsed] = useState(loadCollapsed);
   const mobile = !Grid.useBreakpoint().md;
+  useMobileViewport(mobile);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   useEffect(() => { if (!mobile) setMobileMenuOpen(false); }, [mobile]);
   // 手动收起/展开记在本地；窗口变窄时自动收起的不记
@@ -930,10 +932,10 @@ function Shell({ username }: { username: string }) {
         )}
       </Layout.Sider>
       </>}
-      <Layout.Content className="app-canvas" style={{ minWidth: 0, display: assistantFull ? 'none' : undefined }}>
+      <Layout.Content className="app-canvas" inert={mobile && assistantOpen} aria-hidden={mobile && assistantOpen ? true : undefined} style={{ minWidth: 0, display: assistantFull ? 'none' : undefined }}>
         {/* 按分区重建：切换分区时新页面淡入、轻轻上移，避免整块内容瞬间替换显得闪 */}
         <div key={section} className="app-page">
-          <Outlet />
+          <Outlet context={{ openMobileMenu: () => setMobileMenuOpen(true), openAccountSettings: () => setSettingsOpen(true), pendingCount, username }} />
         </div>
       </Layout.Content>
       <Assistant open={assistantOpen} expanded={!mobile && assistantExpanded} mobile={mobile} username={username} onClose={() => setAssistantOpen(false)} onExpand={expandAssistant} />

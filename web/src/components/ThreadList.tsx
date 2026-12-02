@@ -410,6 +410,7 @@ export function ThreadList({ view, accountId, folderId, inTrash, inJunk, q, sele
     <Flex
       align="center"
       gap={8}
+      className="thread-toolbar"
       style={{
         height: 40,
         padding: '0 10px 0 13px',
@@ -430,7 +431,7 @@ export function ThreadList({ view, accountId, folderId, inTrash, inJunk, q, sele
           <Typography.Text strong style={{ whiteSpace: 'nowrap' }}>
             {t.threads.selected(checked.size)}
           </Typography.Text>
-          <Flex gap={2} style={{ marginLeft: 'auto' }}>
+          <Flex className="thread-batch-actions" gap={2} style={{ marginLeft: 'auto' }}>
             {inJunk ? batchButton('inbox', t.threads.moveToInbox, <InboxOutlined />) : batchButton('archive', t.threads.archive, <ContainerOutlined />)}
             {inTrash ? batchButton('delete', t.threads.deleteForever, <DeleteOutlined />, true) : batchButton('trash', t.threads.trash, <DeleteOutlined />)}
             {anyUnread ? batchButton('read', t.threads.markRead, <EyeOutlined />) : batchButton('unread', t.threads.markUnread, <EyeInvisibleOutlined />)}
@@ -446,7 +447,7 @@ export function ThreadList({ view, accountId, folderId, inTrash, inJunk, q, sele
         <>
           <Typography.Text type="secondary" ellipsis style={{ fontSize: 12, flex: 1, minWidth: 0 }}>
             {query.hasNextPage ? t.threads.loaded(items.length) : t.threads.total(items.length)}
-            {items.length > 0 && ` · ${t.threads.dragHint}`}
+            {items.length > 0 && <span className="thread-desktop-hint"> · {t.threads.dragHint}</span>}
           </Typography.Text>
           {filterable && (
             <Segmented

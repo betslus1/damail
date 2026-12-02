@@ -1,5 +1,6 @@
-import { Button, Empty, Flex, Grid, Splitter, Typography, theme } from 'antd';
-import { useNavigate, useSearchParams } from 'react-router';
+import { DownOutlined, MailFilled, BellOutlined, UserOutlined } from '@ant-design/icons';
+import { Avatar, Badge, Button, Empty, Flex, Grid, Splitter, Typography, theme } from 'antd';
+import { useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { AiSearchResults } from '../components/AiSearchResults';
 import { SearchBox, SearchConditions, searchLang } from '../components/SearchBox';
 import { ThreadList } from '../components/ThreadList';
@@ -14,7 +15,10 @@ import { t, useLocale } from '../i18n';
 export function MailPage() {
   const { token } = theme.useToken();
   // 窄屏（< 992px）改为单栏：列表和详情二选一
-  const narrow = !Grid.useBreakpoint().lg;
+  const screens = Grid.useBreakpoint();
+  const narrow = !screens.lg;
+  const mobile = !screens.md;
+  const shell = useOutletContext<{ openMobileMenu: () => void; openAccountSettings: () => void; pendingCount: number; username: string }>();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const accounts = useAccounts();
@@ -107,7 +111,27 @@ export function MailPage() {
   }
 
   return (
-    <Flex vertical style={{ height: '100%' }}>
+    <Flex vertical className="mail-page" style={{ height: '100%', minWidth: 0 }}>
+      {mobile && !selected && (
+        <header className="mobile-mail-header">
+          <div className="mobile-mail-brand">
+            <Button type="text" className="mobile-brand-button" onClick={() => navigate('/')} aria-label={t.layout.backHome}>
+              <span className="app-logo"><MailFilled /></span><strong>DaMail</strong>
+            </Button>
+            <Flex align="center" gap={4}>
+              <Badge dot={shell.pendingCount > 0}>
+                <Button type="text" icon={<BellOutlined />} onClick={() => navigate('/outbox?tab=pending')} aria-label={t.layout.pendingApproval(shell.pendingCount)} />
+              </Badge>
+              <Button type="text" onClick={shell.openAccountSettings} aria-label={t.layout.accountMenu(shell.username)}>
+                <Avatar size={32} style={{ background: token.colorPrimary }} icon={!shell.username ? <UserOutlined /> : undefined}>{shell.username.slice(0, 1).toUpperCase()}</Avatar>
+              </Button>
+            </Flex>
+          </div>
+          <button type="button" className="mobile-mail-title" onClick={shell.openMobileMenu} aria-label={t.layout.expandMenu}>
+            <span>{title}</span><DownOutlined />
+          </button>
+        </header>
+      )}
       <Flex className={`mail-search-header${selected ? ' is-reading' : ''}`} align="center" gap={12} style={{ padding: '10px 16px', borderBottom: `1px solid ${token.colorSplit}`, flex: 'none' }}>
         {!narrow && (
           <Typography.Title level={5} ellipsis style={{ margin: 0, minWidth: 0, flex: '0 1 auto', maxWidth: 280 }}>
@@ -123,7 +147,7 @@ export function MailPage() {
         </div>
       )}
       {narrow ? (
-        <div style={{ flex: 1, minHeight: 0 }}>
+        <div className="mail-single-pane" style={{ flex: 1, minHeight: 0, minWidth: 0 }}>
           {selected ? (
             <ThreadView
               key={selected}

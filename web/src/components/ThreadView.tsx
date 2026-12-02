@@ -223,7 +223,7 @@ function MessageCard({
                   icon={<FileIcon filename={a.filename} contentType={a.contentType} />}
                   href={attachmentUrl(message.id, a.index)}
                   target="_blank"
-                  style={{ maxWidth: 280 }}
+                  style={{ maxWidth: 'min(280px, 100%)' }}
                 >
                   <Typography.Text ellipsis style={{ maxWidth: 180 }}>
                     {a.filename ?? t.reader.attachment(a.index + 1)}
@@ -235,7 +235,7 @@ function MessageCard({
               ))}
             </Flex>
           )}
-          <Flex gap={8} wrap style={{ marginTop: 16 }}>
+          <Flex className="message-reply-actions" gap={8} wrap style={{ marginTop: 16 }}>
             <Button icon={<RollbackOutlined />} onClick={() => onCompose('reply')}>
               {t.reader.reply}
             </Button>
@@ -397,7 +397,7 @@ export function ThreadView({
   const starredIds = messages.filter((m) => m.flagged).map((m) => m.id);
 
   return (
-    <div style={{ height: '100%', overflow: 'auto', background: token.colorBgContainer }}>
+    <div className="thread-reader" style={{ height: '100%', overflow: 'auto', background: token.colorBgContainer }}>
       <Flex
         align="center"
         gap={12}
