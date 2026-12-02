@@ -413,7 +413,16 @@ export default function AssistantPanel({ open, expanded, username, onClose, onEx
                   setInput(v);
                   onTrigger(v === '/' ? {} : false);
                 }}
-                onKeyDown={onKeyDown}
+                onKeyDown={(e) => {
+                  // Ant Design X 2.10.0's Cascader cancels the default action for
+                  // Space and Enter. Keep native spaces and line breaks in the textarea.
+                  const isLineBreak = e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey;
+                  if (e.key === ' ' || isLineBreak) {
+                    e.stopPropagation();
+                    return;
+                  }
+                  return onKeyDown(e);
+                }}
                 onSubmit={(v) => send(v)}
                 loading={busy}
                 onCancel={stop}
