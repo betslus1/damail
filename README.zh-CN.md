@@ -183,3 +183,7 @@ GreenMail 容器提供本地测试邮箱，开发全程不需要真实邮箱。�
 ## 许可证
 
 [MIT](LICENSE)
+
+## Star 历史
+
+[![Star 历史图表](https://api.star-history.com/chart?repos=gopkg-dev/damail&type=date&legend=top-left)](https://www.star-history.com/?repos=gopkg-dev/damail&type=date&legend=top-left)
