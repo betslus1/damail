@@ -1,0 +1,283 @@
+{
+  "version": "2026.11.29",
+  "thresholds": { "suspicious": 30, "dangerous": 60 },
+  "weights": {
+    "brand_name": 40,
+    "brand_subject": 20,
+    "display_address": 35,
+    "sender_lookalike": 35,
+    "auth_dmarc_fail": 35,
+    "auth_fail": 20,
+    "reply_to_freemail": 20,
+    "link_hosted": 25,
+    "link_lookalike": 35,
+    "link_userinfo": 30,
+    "link_ip": 25,
+    "link_punycode": 20,
+    "link_mismatch": 20,
+    "link_shortener": 10,
+    "attachment_double_ext": 40,
+    "attachment_executable": 40,
+    "attachment_html": 30,
+    "attachment_macro": 20,
+    "urgency": 10,
+    "first_contact": 10
+  },
+  "credentialWeights": { "link_hosted": 35 },
+  "weakSignals": ["urgency", "first_contact"],
+  "brands": [
+    {
+      "key": "aws",
+      "label": "AWS",
+      "note": ".aws 是 Amazon 自己的顶级域名（signin.aws），AWS 通知现在也从 aws.com 发出",
+      "names": ["\\bAWS\\b", "\\bAmazon Web Services\\b"],
+      "domains": ["amazon.com", "amazon.cn", "amazonaws.com", "amazonaws.cn", "aws.com", "aws"],
+      "tokens": []
+    },
+    {
+      "key": "amazon",
+      "label": "Amazon",
+      "names": ["\\bAmazon\\b", "亚马逊"],
+      "domains": [
+        "amazon.com", "aws.com", "aws", "amazon.co.uk", "amazon.de", "amazon.co.jp", "amazon.cn", "amazon.fr",
+        "amazon.it", "amazon.es", "amazon.ca", "amazon.com.au", "amazon.in", "amazon.sg", "amazon.nl", "amazon.com.mx",
+        "amazon.com.br", "amazonpay.com", "primevideo.com", "audible.com", "kindle.com"
+      ],
+      "tokens": ["amazon"]
+    },
+    {
+      "key": "apple",
+      "label": "Apple",
+      "names": ["\\bApple\\b", "\\biCloud\\b", "\\bApple ID\\b", "\\bApp Store\\b", "\\biTunes\\b", "苹果"],
+      "domains": [
+        "apple.com", "icloud.com", "me.com", "mac.com", "apple.com.cn", "icloud.com.cn", "itunes.com"
+      ],
+      "tokens": ["apple", "icloud", "itunes"]
+    },
+    {
+      "key": "microsoft",
+      "label": "Microsoft",
+      "names": [
+        "\\bMicrosoft\\b", "\\bOffice ?365\\b", "\\bMicrosoft ?365\\b", "\\bOutlook\\b", "\\bOneDrive\\b",
+        "\\bSharePoint\\b", "\\bHotmail\\b", "微软"
+      ],
+      "domains": [
+        "microsoft.com", "microsoftonline.com", "office.com", "office365.com", "outlook.com", "live.com", "hotmail.com",
+        "onedrive.com", "microsoft365.com", "azure.com", "msn.com", "skype.com", "xbox.com"
+      ],
+      "tokens": ["microsoft", "office365", "onedrive", "hotmail"]
+    },
+    {
+      "key": "google",
+      "label": "Google",
+      "names": ["\\bGoogle\\b", "\\bGmail\\b", "\\bGoogle Workspace\\b", "谷歌"],
+      "domains": [
+        "google.com", "gmail.com", "googlemail.com", "youtube.com", "accounts.google.com", "google.cn",
+        "googleplay.com"
+      ],
+      "tokens": ["google", "gmail"]
+    },
+    {
+      "key": "paypal",
+      "label": "PayPal",
+      "names": ["\\bPayPal\\b", "贝宝"],
+      "domains": [
+        "paypal.com", "paypal.co.uk", "paypal.de", "paypal.fr", "paypal.it", "paypal.es", "paypal.com.au", "paypal.ca",
+        "paypal.cn", "paypal-communication.com", "xoom.com"
+      ],
+      "tokens": ["paypal"]
+    },
+    {
+      "key": "netflix",
+      "label": "Netflix",
+      "names": ["\\bNetflix\\b"],
+      "domains": ["netflix.com", "mailer.netflix.com"],
+      "tokens": ["netflix"]
+    },
+    {
+      "key": "meta",
+      "label": "Meta",
+      "names": ["\\bFacebook\\b", "\\bInstagram\\b", "\\bWhatsApp\\b", "\\bMeta for Business\\b"],
+      "domains": [
+        "facebook.com", "facebookmail.com", "meta.com", "instagram.com", "mail.instagram.com", "whatsapp.com", "fb.com"
+      ],
+      "tokens": ["facebook", "instagram", "whatsapp"]
+    },
+    {
+      "key": "linkedin",
+      "label": "LinkedIn",
+      "names": ["\\bLinkedIn\\b", "领英"],
+      "domains": ["linkedin.com", "linkedin.cn"],
+      "tokens": ["linkedin"]
+    },
+    {
+      "key": "github",
+      "label": "GitHub",
+      "names": ["\\bGitHub\\b"],
+      "domains": ["github.com"],
+      "tokens": ["github"]
+    },
+    {
+      "key": "dropbox",
+      "label": "Dropbox",
+      "names": ["\\bDropbox\\b"],
+      "domains": ["dropbox.com", "dropboxmail.com"],
+      "tokens": ["dropbox"]
+    },
+    {
+      "key": "docusign",
+      "label": "DocuSign",
+      "names": ["\\bDocuSign\\b"],
+      "domains": ["docusign.com", "docusign.net"],
+      "tokens": ["docusign"]
+    },
+    {
+      "key": "adobe",
+      "label": "Adobe",
+      "names": ["\\bAdobe\\b"],
+      "domains": ["adobe.com", "adobesign.com", "mail.adobe.com"],
+      "tokens": []
+    },
+    {
+      "key": "stripe",
+      "label": "Stripe",
+      "names": ["\\bStripe\\b"],
+      "domains": ["stripe.com"],
+      "tokens": []
+    },
+    {
+      "key": "coinbase",
+      "label": "Coinbase",
+      "names": ["\\bCoinbase\\b"],
+      "domains": ["coinbase.com"],
+      "tokens": ["coinbase"]
+    },
+    {
+      "key": "binance",
+      "label": "Binance",
+      "names": ["\\bBinance\\b", "币安"],
+      "domains": ["binance.com", "mailer.binance.com", "binance.info"],
+      "tokens": ["binance"]
+    },
+    {
+      "key": "cloudflare",
+      "label": "Cloudflare",
+      "names": ["\\bCloudflare\\b"],
+      "domains": ["cloudflare.com", "notify.cloudflare.com"],
+      "tokens": ["cloudflare"]
+    },
+    {
+      "key": "dhl",
+      "label": "DHL",
+      "names": ["\\bDHL\\b"],
+      "domains": ["dhl.com", "dhl.de", "dhl.co.uk", "dhl.cn", "dpdhl.com"],
+      "tokens": []
+    },
+    {
+      "key": "fedex",
+      "label": "FedEx",
+      "names": ["\\bFedEx\\b"],
+      "domains": ["fedex.com"],
+      "tokens": ["fedex"]
+    },
+    {
+      "key": "ups",
+      "label": "UPS",
+      "names": ["\\bUPS\\b(?= *(?:Delivery|Shipping|My Choice|Notification|Billing|Customer|快递))"],
+      "domains": ["ups.com"],
+      "tokens": []
+    },
+    {
+      "key": "alipay",
+      "label": "支付宝",
+      "names": ["支付宝", "\\bAlipay\\b"],
+      "domains": ["alipay.com", "alipay.cn", "mail.alipay.com", "antgroup.com"],
+      "tokens": ["alipay"]
+    },
+    {
+      "key": "alibaba",
+      "label": "阿里巴巴",
+      "names": ["阿里云", "淘宝", "天猫", "\\bAlibaba Cloud\\b", "\\bAliyun\\b", "\\bTaobao\\b", "\\bTmall\\b"],
+      "domains": [
+        "aliyun.com", "alibabacloud.com", "alibaba.com", "taobao.com", "tmall.com", "alibaba-inc.com",
+        "service.alibaba.com"
+      ],
+      "tokens": ["aliyun", "taobao", "alibaba"]
+    },
+    {
+      "key": "tencent",
+      "label": "腾讯",
+      "names": ["腾讯", "微信支付", "\\bWeChat\\b", "\\bTencent\\b", "QQ ?邮箱"],
+      "domains": [
+        "tencent.com", "qq.com", "wechat.com", "weixin.qq.com", "tenpay.com", "mail.qq.com", "cloud.tencent.com"
+      ],
+      "tokens": ["tencent", "wechat"]
+    },
+    {
+      "key": "jd",
+      "label": "京东",
+      "names": ["京东"],
+      "domains": ["jd.com", "jd.hk", "jdpay.com"],
+      "tokens": []
+    }
+  ],
+  "hostedContent": [
+    "(^|\\.)s3[.-]([a-z0-9-]+\\.)*amazonaws\\.com$", "^s3\\.amazonaws\\.com$",
+    "\\.s3-website[.-][a-z0-9-]+\\.amazonaws\\.com$", "(^|\\.)cloudfront\\.net$", "(^|\\.)amplifyapp\\.com$",
+    "(^|\\.)(blob|web|file)\\.core\\.windows\\.net$", "(^|\\.)azurewebsites\\.net$", "(^|\\.)azurestaticapps\\.net$",
+    "(^|\\.)azureedge\\.net$", "^storage\\.googleapis\\.com$", "^storage\\.cloud\\.google\\.com$",
+    "^firebasestorage\\.googleapis\\.com$", "(^|\\.)firebaseapp\\.com$", "(^|\\.)web\\.app$", "(^|\\.)appspot\\.com$",
+    "^sites\\.google\\.com$", "^forms\\.gle$", "(^|\\.)pages\\.dev$", "(^|\\.)workers\\.dev$", "(^|\\.)r2\\.dev$",
+    "(^|\\.)trycloudflare\\.com$", "(^|\\.)github\\.io$", "(^|\\.)gitlab\\.io$", "^raw\\.githubusercontent\\.com$",
+    "(^|\\.)netlify\\.app$", "(^|\\.)vercel\\.app$", "(^|\\.)herokuapp\\.com$", "(^|\\.)glitch\\.me$",
+    "(^|\\.)replit\\.(app|dev)$", "(^|\\.)repl\\.co$", "(^|\\.)ngrok(-free)?\\.(io|app|dev)$", "(^|\\.)ipfs\\.io$",
+    "(^|\\.)dweb\\.link$", "(^|\\.)(wixsite|weebly|webflow|000webhostapp|blogspot|notion|framer)\\.(com|io|site|app)$",
+    "(^|\\.)square\\.site$", "(^|\\.)myqcloud\\.com$", "(^|\\.)aliyuncs\\.com$", "\\.sharepoint\\.com$"
+  ],
+  "shorteners": [
+    "bit.ly", "tinyurl.com", "goo.gl", "ow.ly", "is.gd", "buff.ly", "rebrand.ly", "cutt.ly", "shorturl.at", "rb.gy",
+    "t.ly", "s.id", "tiny.cc", "bit.do", "v.gd", "dwz.cn", "suo.im", "url.cn", "shorturl.ac", "qr.co", "tiny.one",
+    "urlz.fr"
+  ],
+  "freemail": [
+    "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "yahoo.co.jp", "aol.com",
+    "icloud.com", "me.com", "proton.me", "protonmail.com", "gmx.com", "gmx.de", "mail.com", "yandex.com", "yandex.ru",
+    "mail.ru", "zoho.com", "qq.com", "163.com", "126.com", "yeah.net", "sina.com", "sohu.com", "foxmail.com",
+    "aliyun.com", "139.com"
+  ],
+  "trackers": {
+    "domains": [
+      "list-manage.com", "mailchimp.com", "sendgrid.net", "mandrillapp.com", "mailgun.org", "sparkpostmail.com",
+      "hubspotlinks.com", "hs-sites.com", "hubspotemail.net", "exacttarget.com", "rs6.net", "awstrack.me", "mjt.lu",
+      "sendibt3.com", "sendinblue.com", "brevo.com", "klaviyomail.com", "urldefense.com", "mimecastprotect.com",
+      "cmail19.com", "cmail20.com", "createsend.com", "mailjet.com", "postmarkapp.com", "customeriomail.com",
+      "substack.com", "beehiiv.com", "convertkit-mail.com", "ck.page"
+    ],
+    "hostPatterns": ["^(click|links?|email|e|t|track|trk|url\\d*)\\."]
+  },
+  "wording": {
+    "urgency": [
+      "\\b(within|in) (24|48|72|\\d{1,2}) ?(hours|hrs|days)\\b",
+      "\\b(will be|has been|have been) (suspended|deactivated|locked|terminated|closed|disabled)\\b",
+      "\\bunusual (sign[- ]?in|activity)\\b", "\\bverify your (account|identity)\\b", "\\bimmediate(ly)? action\\b",
+      "\\bfinal (notice|warning)\\b", "(\\d+|二十四|四十八)\\s*小时内", "(冻结|停用|暂停|封禁|锁定|注销)(你的|您的)?(账户|账号|帐户|帐号)",
+      "(账户|账号|帐户|帐号)(已被|将被|即将)(冻结|停用|暂停|封禁|锁定|注销)", "立即(验证|核实|更新|处理)", "异常登录"
+    ],
+    "credentials": [
+      "\\b(sign[- ]?in|log[- ]?in|password|passcode)\\b", "\\bupdate (your )?(payment|billing|card)\\b",
+      "\\b(payment (method|information|details)|billing (information|details)|credit card|bank account)\\b",
+      "\\b(confirm your (account|identity|password)|verify your)\\b", "登录|登陆|密码|银行卡|信用卡|支付方式|付款方式|账单信息|身份验证"
+    ]
+  },
+  "attachments": {
+    "executable": [
+      "exe", "scr", "com", "pif", "bat", "cmd", "js", "jse", "vbs", "vbe", "wsf", "wsh", "hta", "lnk", "iso", "img",
+      "vhd", "vhdx", "msi", "ps1", "jar", "apk", "reg", "cpl", "msc", "appx", "dmg", "pkg"
+    ],
+    "html": ["html", "htm", "shtml", "xhtml", "svg", "mht", "mhtml"],
+    "macro": ["docm", "dotm", "xlsm", "xltm", "xlam", "pptm", "potm", "ppam", "sldm"],
+    "decoy": [
+      "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "jpg", "jpeg", "png", "gif", "txt", "csv", "rtf", "zip"
+    ]
+  }
+}

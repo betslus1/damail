@@ -1,4 +1,4 @@
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, lt, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { actorOf, requireAuth, requireScope, requireSession, type AppEnv } from '../auth/index.js';
@@ -379,6 +379,43 @@ export const automationAdminRoutes = new Hono<AppEnv>()
       .orderBy(desc(jobs.id))
       .limit(30);
     return c.json(rows);
+  })
+  // 所有通知渠道的推送记录（按 job id 倒序游标分页）
+  .get('/notify/deliveries', async (c) => {
+    const q = z
+      .object({
+        channelId: z.coerce.number().int().positive().optional(),
+        status: z.enum(['queued', 'running', 'done', 'failed']).optional(),
+        event: z.string().trim().min(1).max(100).optional(),
+        before: z.coerce.number().int().positive().optional(),
+        limit: z.coerce.number().int().min(1).max(200).default(50),
+      })
+      .parse(c.req.query());
+    const conds = [eq(jobs.type, 'notify')];
+    if (q.channelId !== undefined) conds.push(sql`(${jobs.payload}->>'channelId')::int = ${q.channelId}`);
+    if (q.status !== undefined) conds.push(eq(jobs.status, q.status));
+    if (q.event !== undefined) conds.push(sql`${jobs.payload}->'notice'->>'event' = ${q.event}`);
+    if (q.before !== undefined) conds.push(lt(jobs.id, q.before));
+    const items = await db
+      .select({
+        id: jobs.id,
+        status: jobs.status,
+        attempts: jobs.attempts,
+        error: jobs.error,
+        createdAt: jobs.createdAt,
+        finishedAt: jobs.finishedAt,
+        event: sql<string>`${jobs.payload}->'notice'->>'event'`,
+        title: sql<string>`${jobs.payload}->'notice'->>'title'`,
+        channelId: sql<number | null>`(${jobs.payload}->>'channelId')::int`,
+        channelName: channels.name,
+      })
+      .from(jobs)
+      .leftJoin(channels, sql`(${jobs.payload}->>'channelId')::int = ${channels.id}`)
+      .where(and(...conds))
+      .orderBy(desc(jobs.id))
+      .limit(q.limit);
+    const nextBefore = items.length === q.limit ? (items.at(-1)?.id ?? null) : null;
+    return c.json({ items, nextBefore });
   });
 
 export const rulesRoutes = new Hono<AppEnv>()

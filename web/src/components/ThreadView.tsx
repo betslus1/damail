@@ -41,7 +41,8 @@ import { useCompose } from './Compose';
 import { EmailBody } from './EmailBody';
 import { FollowUpControl, isOwnMessage } from './FollowUp';
 import { UnsubscribeButton } from './Unsubscribe';
-import { InsightCard } from './Insight';
+import { InsightCard, useReanalyze } from './Insight';
+import { SecurityBanner } from './SecurityBanner';
 import { MessageLabels } from './Labels';
 import { MessageContextMenu, type MessageMenuTarget } from './MessageContextMenu';
 import { TranslationView, useMessageTranslation } from './Translation';
@@ -95,6 +96,7 @@ function MessageCard({
   const files = message.attachments.filter((a) => !a.inline);
   const folder = folderLabel({ name: message.folder, path: message.folder, specialUse: message.folderSpecialUse });
   const tr = useMessageTranslation(message);
+  const reanalyze = useReanalyze(message.id, message.insight?.createdAt);
   const folders = useFolders();
   const folderId = folders.data?.find((f) => f.accountId === message.accountId && f.path === message.folder)?.id;
 
@@ -203,7 +205,8 @@ function MessageCard({
         <div className="message-content">
           {message.truncated && <Alert type="warning" showIcon icon={<WarningOutlined />} title={t.reader.truncated} style={{ marginBottom: 8 }} />}
           <MessageLabels messageId={message.id} threadId={message.threadId} labels={message.labels ?? []} />
-          {message.insight && <InsightCard insight={message.insight} linkable />}
+          {message.security && <SecurityBanner security={message.security} />}
+          {message.insight && <InsightCard insight={message.insight} linkable reanalyze={reanalyze} />}
           {tr.showing ? (
             <TranslationView
               message={message}

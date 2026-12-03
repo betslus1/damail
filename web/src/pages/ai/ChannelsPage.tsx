@@ -18,7 +18,7 @@ import { horizontalForm } from '../../lib/form';
 import { TableFill } from '../../components/TableFill';
 import { t, type Messages } from '../../i18n';
 
-type ChannelList = { items: Channel[]; events: Record<string, string>; types: Channel['type'][] };
+export type ChannelList = { items: Channel[]; events: Record<string, string>; types: Channel['type'][] };
 
 type Field = { name: string; secret?: boolean; required?: boolean };
 
@@ -114,7 +114,7 @@ function SectionTitle({ children, extra }: { children: ReactNode; extra?: ReactN
   );
 }
 
-const DELIVERY_COLOR: Record<ChannelDelivery['status'], string> = {
+export const DELIVERY_COLOR: Record<ChannelDelivery['status'], string> = {
   queued: 'default',
   running: 'processing',
   done: 'success',

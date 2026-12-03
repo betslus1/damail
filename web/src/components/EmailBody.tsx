@@ -1,10 +1,11 @@
-import { PictureOutlined } from '@ant-design/icons';
-import { Button } from 'antd';
+import { ExclamationCircleOutlined, PictureOutlined } from '@ant-design/icons';
+import { App, Button, Typography, theme } from 'antd';
 import DOMPurify from 'dompurify';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { attachmentUrl, type MessageDetail } from '../api';
 import { t } from '../i18n';
 import { rewriteCids } from '../lib/cid';
+import { checkLinkClick, splitUrlHighlight } from '../lib/securityLink';
 
 const REMOTE_PATTERN = /(?:src|background|srcset)\s*=\s*["']?\s*(?:https?:)?\/\/|url\(\s*["']?\s*(?:https?:)?\/\//i;
 
@@ -48,17 +49,28 @@ function buildSrcDoc(message: MessageDetail, allowRemote: boolean) {
 }
 
 export function EmailBody({ message }: { message: MessageDetail }) {
+  const { modal } = App.useApp();
+  const { token } = theme.useToken();
   const [allowRemote, setAllowRemote] = useState(false);
   const [height, setHeight] = useState(120);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const roRef = useRef<ResizeObserver | null>(null);
+  const clickCleanupRef = useRef<(() => void) | null>(null);
+  const securityRef = useRef(message.security);
+  securityRef.current = message.security;
 
   const hasRemote = useMemo(() => Boolean(message.html && REMOTE_PATTERN.test(message.html)), [message.html]);
   const srcDoc = useMemo(() => buildSrcDoc(message, allowRemote), [message, allowRemote]);
 
-  useEffect(() => () => roRef.current?.disconnect(), []);
+  useEffect(
+    () => () => {
+      roRef.current?.disconnect();
+      clickCleanupRef.current?.();
+    },
+    [],
+  );
 
-  // allow-same-origin 让父页面能读取高度并携带登录态加载内嵌图片；不开 allow-scripts，邮件内容无法执行任何脚本
+  // allow-same-origin 让父页面能读取高度、监听链接点击并携带登录态加载内嵌图片；不开 allow-scripts，邮件内容无法执行任何脚本
   const onLoad = () => {
     const doc = frameRef.current?.contentDocument;
     if (!doc) return;
@@ -67,6 +79,127 @@ export function EmailBody({ message }: { message: MessageDetail }) {
     roRef.current?.disconnect();
     roRef.current = new ResizeObserver(measure);
     roRef.current.observe(doc.body);
+
+    clickCleanupRef.current?.();
+    const renderHighlightedUrl = (href: string) => {
+      const parts = splitUrlHighlight(href);
+      return (
+        <div
+          style={{
+            padding: '8px 10px',
+            borderRadius: token.borderRadius,
+            background: token.colorFillTertiary,
+            fontFamily: token.fontFamilyCode,
+            fontSize: 12,
+            wordBreak: 'break-all',
+            marginBottom: 10,
+          }}
+        >
+          <span>{parts.before}</span>
+          <span>{parts.sub}</span>
+          <strong
+            style={{
+              color: token.colorError,
+              background: token.colorErrorBg,
+              padding: '0 3px',
+              borderRadius: 3,
+            }}
+          >
+            {parts.main}
+          </strong>
+          <span>{parts.after}</span>
+        </div>
+      );
+    };
+
+    const handleLink = (e: MouseEvent) => {
+      // 跨 iframe 边界不能用 instanceof Element，按 nodeType 判断元素节点
+      const rawTarget = e.target as Node | null;
+      const el = rawTarget?.nodeType === 1 ? (rawTarget as Element) : (rawTarget?.parentElement ?? null);
+      const anchor = el?.closest('a[href], area[href]');
+      if (!anchor) return;
+      const rawHref = anchor.getAttribute('href')?.trim() ?? '';
+      if (!rawHref) return;
+      const linkText = anchor.tagName.toLowerCase() === 'area' ? (anchor.getAttribute('alt') ?? '') : (anchor.textContent ?? '');
+
+      const info = checkLinkClick(rawHref, linkText, securityRef.current);
+      if (!info) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      const reasons: string[] = [];
+      if (info.isDangerousMail) reasons.push(t.security.linkConfirmDangerous);
+      for (const flag of info.flags) {
+        if (flag === 'mismatch') reasons.push(t.security.linkFlags.mismatch(info.shownHost ?? '', info.host));
+        else reasons.push(t.security.linkFlags[flag]);
+      }
+
+      modal.confirm({
+        title: t.security.linkConfirmTitle,
+        icon: <ExclamationCircleOutlined style={{ color: token.colorError }} />,
+        okText: t.security.linkConfirmOk,
+        cancelText: t.security.linkConfirmCancel,
+        okButtonProps: { danger: true },
+        content: (
+          <div>
+            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
+              {t.security.linkConfirmUrl}
+            </Typography.Text>
+            {renderHighlightedUrl(info.href)}
+            {info.target && (
+              <>
+                <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
+                  {t.security.linkConfirmTarget}
+                </Typography.Text>
+                {renderHighlightedUrl(info.target)}
+              </>
+            )}
+            {reasons.length > 0 && (
+              <>
+                <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
+                  {t.security.linkConfirmReasons}
+                </Typography.Text>
+                <ul style={{ margin: 0, paddingInlineStart: 18 }}>
+                  {reasons.map((r) => (
+                    <li key={r}>{r}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        ),
+        onOk: () => {
+          window.open(info.href, '_blank', 'noopener,noreferrer');
+        },
+      });
+    };
+    // 中键点击（auxclick button === 1）同样需要拦截确认
+    const onAuxClick = (e: MouseEvent) => {
+      if (e.button === 1) handleLink(e);
+    };
+    doc.addEventListener('click', handleLink, true);
+    doc.addEventListener('auxclick', onAuxClick, true);
+    clickCleanupRef.current = () => {
+      doc.removeEventListener('click', handleLink, true);
+      doc.removeEventListener('auxclick', onAuxClick, true);
+    };
+  };
+
+  const onShowImages = () => {
+    if (message.security?.verdict === 'dangerous') {
+      modal.confirm({
+        title: t.security.imagesConfirmTitle,
+        icon: <ExclamationCircleOutlined style={{ color: token.colorError }} />,
+        content: t.security.imagesConfirmContent,
+        okText: t.security.imagesConfirmOk,
+        cancelText: t.security.linkConfirmCancel,
+        okButtonProps: { danger: true },
+        onOk: () => setAllowRemote(true),
+      });
+      return;
+    }
+    setAllowRemote(true);
   };
 
   return (
@@ -75,7 +208,7 @@ export function EmailBody({ message }: { message: MessageDetail }) {
         <div className="remote-blocked">
           <PictureOutlined />
           <span>{t.editor.imagesBlocked}</span>
-          <Button type="link" size="small" onClick={() => setAllowRemote(true)}>
+          <Button type="link" size="small" onClick={onShowImages}>
             {t.editor.showImages}
           </Button>
         </div>

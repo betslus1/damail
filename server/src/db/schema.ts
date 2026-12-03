@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { bigint, boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 import type { I18n } from '../i18n/context.js';
+import type { AiPhishing, AuthResult, RuleSignal, SecurityLink, SecurityVerdict } from '../lib/phishing.js';
 
 export type Address = { name?: string; address?: string };
 export type AttachmentMeta = {
@@ -244,6 +245,8 @@ export const messages = pgTable(
       .on(t.messageId)
       .where(sql`${t.messageId} IS NOT NULL`),
     index('messages_remote_id').on(t.accountId, t.remoteId),
+    // 钓鱼检测判断「首次来信」：按发件地址（不分大小写）找更早的来信
+    index('messages_from_lower').on(sql`lower(${t.fromAddress})`, t.date),
     index('messages_references').using('gin', t.references),
     index('messages_search_trgm').using('gin', sql`${t.searchText} gin_trgm_ops`),
   ],
@@ -376,11 +379,35 @@ export const messageInsights = pgTable(
     summary: text().notNull(),
     needsReply: boolean().notNull().default(false),
     extracted: jsonb().$type<Extracted>().notNull(),
+    // 安全检测选了 AI 或规则 + AI 时，AI 在同一次分析里给出的钓鱼判断；只用规则时为 null
+    phishing: jsonb().$type<AiPhishing>(),
     model: text().notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('message_insights_category').on(t.category), index('message_insights_priority').on(t.priority)],
 );
+
+/** 邮件安全与钓鱼检测结果（按规则指纹缓存，规则或设置变了自动重算） */
+export const messageSecurity = pgTable(
+  'message_security',
+  {
+    messageId: bigint({ mode: 'number' })
+      .primaryKey()
+      .references(() => messages.id, { onDelete: 'cascade' }),
+    // safe | suspicious | dangerous
+    verdict: text().$type<SecurityVerdict>().notNull(),
+    score: integer().notNull(),
+    signals: jsonb().$type<RuleSignal[]>().notNull(),
+    links: jsonb().$type<SecurityLink[]>().notNull().default([]),
+    auth: jsonb().$type<AuthResult>(),
+    // 规则指纹：检测代码、规则包或管理员设置变了就不同，旧结果在下次读取时重算
+    version: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('message_security_verdict').on(t.verdict)],
+);
+
+export type MessageSecurity = typeof messageSecurity.$inferSelect;
 
 /**
  * 系统内置的邮件分类（只读）：内容定义在 src/catalog/categories.ts，服务启动时同步过来。

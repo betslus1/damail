@@ -6,6 +6,7 @@
  *   after:today after:yesterday after:7d after:2w after:3m after:1y（相对日期，按服务器时区算）
  *   category:finance priority:high is:needs-reply has:code（依赖 AI 分析结果）
  *   label:券商交易通知 label:"带空格的名字"（标签名，不区分大小写）
+ *   is:risky is:dangerous is:suspicious（钓鱼与安全检测的结果；-is:risky 是没有风险的）
  */
 export type ParsedQuery = {
   terms: string[];
@@ -22,6 +23,8 @@ export type ParsedQuery = {
   notLabel: string[];
   needsReply?: boolean;
   hasCode?: boolean;
+  /** 安全检测：risky 是可疑或危险；negate 表示排除 */
+  risk?: { level: 'risky' | 'dangerous' | 'suspicious'; negate: boolean };
   isUnread?: boolean;
   isStarred?: boolean;
   isAnswered?: boolean;
@@ -93,6 +96,7 @@ export function parseSearchQuery(input: string | undefined | null, now = new Dat
         else if (v === 'starred' || v === 'flagged') q.isStarred = !negate;
         else if (v === 'answered' || v === 'replied') q.isAnswered = !negate;
         else if (v === 'needs-reply' || v === 'needsreply') q.needsReply = !negate;
+        else if (v === 'risky' || v === 'dangerous' || v === 'suspicious') q.risk = { level: v, negate };
         break;
       }
       case 'has':

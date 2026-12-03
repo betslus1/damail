@@ -5,6 +5,7 @@ import { accounts, folders, messageInsights, messages, rules, type Message, type
 import { ActionError } from './actions.js';
 import { CATEGORIES } from './ai.js';
 import { allLabelIds, labelsForMessages } from './labels.js';
+import { guardInsight, risksFor } from './security.js';
 import type { Scope } from './mail.js';
 import { L } from '../i18n/index.js';
 
@@ -223,18 +224,23 @@ export async function testRule(input: RuleInput, limit = 200) {
     )
     .orderBy(desc(messages.date))
     .limit(Math.min(limit, 1000));
-  const [labelMap, knownLabels] = await Promise.all([labelsForMessages(rows.map((r) => r.m.id)), allLabelIds()]);
-  const matched = rows.filter((r) =>
-    ruleMatches(
+  const [labelMap, knownLabels, risks] = await Promise.all([
+    labelsForMessages(rows.map((r) => r.m.id)),
+    allLabelIds(),
+    risksFor(rows.map((r) => ({ id: r.m.id, phishing: r.insight?.phishing }))),
+  ]);
+  const matched = rows.filter((r) => {
+    const risk = risks.get(r.m.id);
+    return ruleMatches(
       { accountIds: rule.accountIds ?? null, match: rule.match, conditions: rule.conditions as Rule['conditions'] },
       {
         message: r.m,
-        insight: r.insight,
+        insight: risk ? guardInsight(r.insight, risk) : r.insight,
         labelIds: (labelMap.get(r.m.id) ?? []).map((l) => l.id),
         knownLabels,
       },
-    ),
-  );
+    );
+  });
   const analyzed = rows.filter((r) => r.insight).length;
   return {
     scanned: rows.length,
