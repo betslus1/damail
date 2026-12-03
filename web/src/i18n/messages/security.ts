@@ -5,7 +5,7 @@ type Params = Record<string, string>;
 const zh = {
   titleDangerous: '高风险：疑似钓鱼邮件',
   titleSuspicious: '注意：这封邮件存在可疑特征',
-  advice: '不要点击邮件里的链接或回复个人信息；需要处理时自己打开官网登录核实',
+  advice: '钓鱼检测（测试版）可能误报。请直接打开官网核实，避免通过邮件链接或回复提供个人信息。',
   signals: {
     brand_name: (p: Params) => `显示名自称「${p.brand ?? ''}」，但发件域名是 ${p.domain ?? ''}，不是 ${p.brand ?? ''} 的官方域名`,
     brand_subject: (p: Params) => `主题提到「${p.brand ?? ''}」并涉及账号或账单，但发件域名是 ${p.domain ?? ''}，不是官方域名`,
@@ -59,8 +59,8 @@ const zh = {
     loadFailed: '加载安全检测设置失败',
     defaultValue: (n: number) => `默认 ${n}`,
     // 检测方式
-    modeTitle: '检测方式',
-    modeDescription: '收到邮件时检查钓鱼特征：危险邮件里的链接会被拦截，可疑和危险的邮件都归到「风险邮件」',
+    modeTitle: '钓鱼邮件检测（测试版）',
+    modeDescription: '检测可能误报或漏报。可疑和危险邮件都列在「风险邮件」中。打开危险邮件里的网页链接前会要求确认。',
     mode: '检测方式',
     modes: {
       rules: { title: '规则（默认）', desc: '在本地检查发件信息、链接和附件。可疑邮件显示提醒并保留原待办。' },
@@ -198,7 +198,7 @@ const zh = {
 const en: typeof zh = {
   titleDangerous: 'High risk: suspected phishing email',
   titleSuspicious: 'Caution: this email has suspicious signs',
-  advice: "Don't click links or reply with personal information; open the official website yourself to sign in and verify",
+  advice: 'Phishing detection (Beta) may flag legitimate mail. Open the official site directly to verify the request and avoid sharing personal information through email links or replies.',
   signals: {
     brand_name: (p: Params) => `Display name claims to be "${p.brand ?? ''}", but the sender domain is ${p.domain ?? ''}, not an official ${p.brand ?? ''} domain`,
     brand_subject: (p: Params) => `Subject mentions "${p.brand ?? ''}" with account or billing wording, but the sender domain is ${p.domain ?? ''}, not an official domain`,
@@ -247,8 +247,8 @@ const en: typeof zh = {
     save: 'Save',
     loadFailed: 'Failed to load security check settings',
     defaultValue: (n: number) => `Default ${n}`,
-    modeTitle: 'Check method',
-    modeDescription: 'Incoming mail is checked for phishing signs: links in dangerous mail are intercepted, and suspicious or dangerous mail goes to Risky',
+    modeTitle: 'Phishing detection (Beta)',
+    modeDescription: 'Checks may flag legitimate mail or miss phishing. The Risky view lists suspicious and dangerous messages. DaMail asks for confirmation before opening web links in dangerous mail.',
     mode: 'Check method',
     modes: {
       rules: { title: 'Rules (default)', desc: 'Checks sender details, links and attachments locally. Suspicious mail keeps its original to-dos and shows a warning.' },
