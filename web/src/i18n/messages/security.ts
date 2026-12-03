@@ -63,12 +63,12 @@ const zh = {
     modeDescription: '收到邮件时检查钓鱼特征：危险邮件里的链接会被拦截，可疑和危险的邮件都归到「风险邮件」',
     mode: '检测方式',
     modes: {
-      rules: { title: '规则', desc: '按检测规则打分，不调用 AI、不联网，所有邮件都会检测' },
+      rules: { title: '规则（默认）', desc: '在本地检查发件信息、链接和附件。可疑邮件显示提醒并保留原待办。' },
       ai: {
         title: 'AI',
         desc: '在邮件分析时让 AI 一起判断（同一次调用，只多一点输出）。AI 没分析过的邮件退回规则结果。邮件正文可能诱导 AI 判为安全，敏感场景建议选「规则 + AI」',
       },
-      hybrid: { title: '规则 + AI（推荐）', desc: '规则和 AI 都判断，取更严重的结果；AI 只能调高风险，不能把规则发现的问题调低' },
+      hybrid: { title: '规则 + AI', desc: '仅 AI 告警时标为可疑。规则发现风险时，AI 可提高风险等级。规则判为危险的邮件始终显示高风险警告。' },
     },
     aiNotReady: '还没有可用的 AI 模型，AI 判断不会生效，邮件都按规则检测',
     aiNoAuto: '新邮件自动分析没有打开，AI 判断只在手动分析的邮件上生效，其余按规则检测',
@@ -251,12 +251,12 @@ const en: typeof zh = {
     modeDescription: 'Incoming mail is checked for phishing signs: links in dangerous mail are intercepted, and suspicious or dangerous mail goes to Risky',
     mode: 'Check method',
     modes: {
-      rules: { title: 'Rules', desc: 'Scores mail with the check rules, without AI or network access; every message is checked' },
+      rules: { title: 'Rules (default)', desc: 'Checks sender details, links and attachments locally. Suspicious mail keeps its original to-dos and shows a warning.' },
       ai: {
         title: 'AI',
         desc: 'AI judges phishing during mail analysis (same call, just a little more output). Mail the AI has not analyzed falls back to the rules. Mail text can try to talk the AI into "safe"; for sensitive use, prefer Rules + AI',
       },
-      hybrid: { title: 'Rules + AI (recommended)', desc: 'Both judge and the more severe result wins; AI can only raise the risk, never lower what the rules found' },
+      hybrid: { title: 'Rules + AI', desc: 'An AI-only alert marks mail as suspicious. AI can raise the risk when the rules flag a message. A dangerous rule verdict always stands.' },
     },
     aiNotReady: 'No AI model is available, so AI checks will not run and all mail is checked by rules',
     aiNoAuto: 'Automatic analysis of new mail is off, so AI checks only apply to mail you analyze manually; the rest is checked by rules',

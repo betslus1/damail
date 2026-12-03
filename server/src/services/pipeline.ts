@@ -299,7 +299,7 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
     console.warn(`[security] 邮件 ${m.id} 合并安全等级失败，按安全处理`, (err as Error).message);
   }
   if (security.verdict !== 'safe') result.security = security.verdict;
-  if (security.source !== 'rules') result.securitySource = security.source;
+  if (security.verdict !== 'safe' || security.source !== 'rules') result.securitySource = security.source;
   if (insight) insight = guardInsight(insight, security.verdict);
   if (payload.analyzeOnly) return result;
 

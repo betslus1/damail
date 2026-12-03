@@ -1,6 +1,7 @@
 import { isTag, isText, type AnyNode } from 'domhandler';
 import { parseDocument } from 'htmlparser2';
 import net from 'node:net';
+import { parseListHeaders } from './list-headers.js';
 import {
   DEFAULT_RULES,
   normalizeLabel,
@@ -443,18 +444,29 @@ export function analyzeSecurity(input: AnalyzeInput, rules: CompiledRules = DEFA
   // 链接：只有属于某个品牌官方发件人、没有冒充其他品牌且有正向发件认证时，托管、短链接、文字不符这类弱信号才跳过
   const trustedSender = officialSender && !brandSpoof && authOk;
   const raw = htmlDoc ? linksFromDoc(htmlDoc) : linksFromText(body);
+  const unsubscribe = credentials && auth?.dmarc === 'pass' && input.headers
+    ? parseListHeaders(Buffer.from(input.headers, 'latin1')).http
+    : undefined;
   const seen = new Set<string>();
   const links: SecurityLink[] = [];
+  let credentialHosted: SecurityLink | undefined;
   for (const r of raw) {
     const link = inspectLink(r, rules, fromDomain);
-    if (!link || seen.has(link.href)) continue;
-    seen.add(link.href);
+    if (!link) continue;
     if (trustedSender) link.flags = link.flags.filter((f) => f !== 'hosted' && f !== 'shortener' && f !== 'mismatch');
+    if (!credentialHosted && credentials && link.flags.includes('hosted')) {
+      // 只免除跨链接的付款加分。退订链接本身仍接受检查，重复用作付款按钮时照常加分。
+      const listFooter = r.href === unsubscribe && r.href.startsWith('https://') && link.flags.length === 1
+        && /\bunsubscribe\b|退订|取消订阅/i.test(r.text) && !rules.credentials.test(r.text);
+      if (!listFooter) credentialHosted = link;
+    }
+    if (seen.has(link.href)) continue;
+    seen.add(link.href);
     if (link.flags.length) links.push(link);
   }
   const first = (flag: LinkFlag) => links.find((l) => l.flags.includes(flag));
-  const hosted = first('hosted');
-  if (hosted) add('link_hosted', { host: hosted.host }, credentials);
+  const hosted = credentialHosted ?? first('hosted');
+  if (hosted) add('link_hosted', { host: hosted.host }, !!credentialHosted);
   const lookalike = first('lookalike');
   if (lookalike) {
     const finalBrand = lookalikeBrand(lookalike.host, rules);
@@ -501,21 +513,20 @@ export type AiPhishing = { verdict: SecurityVerdict; score: number; reasons: str
 export type SecuritySource = 'rules' | 'ai' | 'hybrid';
 export type ResolvedSecurity = Omit<SecurityReport, 'signals'> & { signals: SecuritySignal[]; source: SecuritySource };
 
-const SEVERITY: Record<SecurityVerdict, number> = { safe: 0, suspicious: 1, dangerous: 2 };
-
 /**
  * 按检测方式合并规则结果和 AI 判断：
  * - rules，或 AI 还没判断过：规则结果
  * - ai：AI 的等级和理由；保留规则标出的可疑链接，点击前仍能弹窗确认
- * - hybrid：取更严重的等级和更高的分数，规则信号和 AI 理由都列出；AI 只能调高，不能调低
+ * - hybrid：规则判为危险始终生效；只有 AI 告警时提示可疑，两者均告警时取更高等级
  */
 export function resolveSecurity(report: SecurityReport, ai: AiPhishing | null | undefined, mode: SecurityMode): ResolvedSecurity {
   if (mode === 'rules' || !ai) return { ...report, source: 'rules' };
   const reasons: SecuritySignal[] = ai.verdict === 'safe' ? [] : ai.reasons.map((reason) => ({ code: 'ai_reason', weight: 0, params: { reason } }));
   if (mode === 'ai') return { verdict: ai.verdict, score: ai.score, signals: reasons, links: report.links, auth: report.auth, source: 'ai' };
-  const aiWorse = SEVERITY[ai.verdict] > SEVERITY[report.verdict];
+  if (ai.verdict === 'safe') return { ...report, source: 'rules' };
+  if (report.verdict === 'safe') return { ...report, verdict: 'suspicious', score: ai.score, signals: reasons, source: 'ai' };
   return {
-    verdict: aiWorse ? ai.verdict : report.verdict,
+    verdict: report.verdict === 'dangerous' || ai.verdict === 'dangerous' ? 'dangerous' : 'suspicious',
     score: Math.max(report.score, ai.score),
     signals: [...report.signals, ...reasons],
     links: report.links,
@@ -549,10 +560,11 @@ export function securityFacts(input: AnalyzeInput, rules: CompiledRules = DEFAUL
     if (!link) continue;
     const outerHost = link.target ? safeHost(link.href) : null;
     const via = outerHost && outerHost !== link.host ? `（经 ${outerHost} 跳转）` : '';
+    const unresolved = isTrackerDomain(link.host, rules) ? '（邮件平台域名，最终目标未核实）' : '';
     const key = `${link.text}|${link.host}|${via}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    links.push(`- ${link.text ? JSON.stringify(truncateCodePoints(link.text, 80)) : '（无文字）'} → ${link.host}${via}`);
+    links.push(`- ${link.text ? JSON.stringify(truncateCodePoints(link.text, 80)) : '（无文字）'} → ${link.host}${via}${unresolved}`);
     if (links.length >= 30) break;
   }
   const replyTo = input.replyTo.map((a) => a.address).filter(Boolean);
@@ -560,7 +572,7 @@ export function securityFacts(input: AnalyzeInput, rules: CompiledRules = DEFAUL
     `发件认证（收件服务器给出的结果）：${authLine}`,
     ...(replyTo.length ? [`回复地址（Reply-To）：${replyTo.join(', ')}`] : []),
     `以前收到过这个发件地址的邮件：${input.firstContact ? '没有，第一次来信' : '有'}`,
-    `邮件里的链接（显示文字 → 拆开跳转后的实际域名）：`,
+    `邮件里的链接（显示文字 → 本地解析的域名）：`,
     ...(links.length ? links : ['（没有链接）']),
   ].join('\n');
 }

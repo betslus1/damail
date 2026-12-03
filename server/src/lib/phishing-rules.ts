@@ -13,7 +13,7 @@ import defaultPack from '../catalog/phishing-rules.json' with { type: 'json' };
  */
 
 /** 检测代码（特征提取方式）改了就加一；只改规则包不用动 */
-export const ENGINE_VERSION = 3;
+export const ENGINE_VERSION = 4;
 
 /** 把易混淆字符归成同一个字母（0→o、1→l、3→e、5→s、rn→m、vv→w），用于仿冒域名比对 */
 export function normalizeLabel(label: string) {
@@ -186,7 +186,7 @@ const customBrandsSchema = z
  * 检测方式：
  * - rules：只用规则（默认，不花 AI 调用）
  * - ai：只用 AI 的判断；AI 没分析过的邮件（没开分析、不在范围、调用失败）退回规则结果
- * - hybrid：规则和 AI 取更严重的一个，AI 只能调高不能调低（防止邮件正文诱导模型判为安全）
+ * - hybrid：规则危险始终生效，单独的 AI 告警最多标为可疑
  */
 export const SECURITY_MODES = ['rules', 'ai', 'hybrid'] as const;
 export type SecurityMode = (typeof SECURITY_MODES)[number];

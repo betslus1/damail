@@ -235,7 +235,7 @@ describe('钓鱼邮件流水线防护', () => {
     const hasCode = await mailMod.searchMessages({ scope, q: 'has:code', limit: 50 });
     assert.ok(!hasCode.items.some((x) => x.id === m.id));
 
-    // suspicious 邮件：排除 important / needs-reply，但 has:code 保留验证码（与 guardInsight 一致）
+    // 可疑邮件显示提醒，保留 important / needs-reply / has:code 及原始待办。
     const susp = await addPhishingMessage({
       fromName: 'AWS Billing',
       fromAddress: 'billing@susp-only.example',
@@ -255,11 +255,13 @@ describe('钓鱼邮件流水线防护', () => {
     });
     const suspDetail = await mailMod.getMessage(scope, susp.id);
     assert.equal(suspDetail?.security?.verdict, 'suspicious');
+    assert.equal(suspDetail?.insight?.priority, 'high');
+    assert.deepEqual(suspDetail?.insight?.extracted.actionItems, ['核实']);
     assert.deepEqual(suspDetail?.insight?.extracted.codes, ['556677']);
     const suspImportant = await mailMod.listThreads({ scope, view: 'important', limit: 100 });
-    assert.ok(!suspImportant.items.some((t) => t.threadId === 'phish-susp-code-1'));
+    assert.ok(suspImportant.items.some((t) => t.threadId === 'phish-susp-code-1'));
     const suspNeedsReply = await mailMod.searchMessages({ scope, q: 'is:needs-reply', limit: 50 });
-    assert.ok(!suspNeedsReply.items.some((x) => x.id === susp.id));
+    assert.equal(suspNeedsReply.items.find((x) => x.id === susp.id)?.priority, 'high');
     const suspHasCode = await mailMod.searchMessages({ scope, q: 'has:code', limit: 50 });
     assert.ok(suspHasCode.items.some((x) => x.id === susp.id), 'suspicious 保留 has:code');
   });
@@ -354,8 +356,8 @@ describe('钓鱼邮件流水线防护', () => {
         headers: { 'content-type': 'application/json', 'x-damail': '1' },
         body: JSON.stringify(body),
       });
-    assert.equal((await patch({ trustedSenders: ['unrelated-au.example.com.au'] })).status, 200);
-    assert.equal((await patch({ weights: { urgency: 0 } })).status, 200);
+    const saves = await Promise.all([patch({ trustedSenders: ['unrelated-au.example.com.au'] }), patch({ weights: { urgency: 0 } })]);
+    assert.deepEqual(saves.map((response) => response.status), [200, 200]);
     const patched = (await (await patch({ mode: 'hybrid' })).json()) as {
       settings: { mode: string; trustedSenders: string[]; weights: Record<string, number> };
       defaults: { brands: { key: string; domains: string[] }[] };
@@ -448,7 +450,7 @@ describe('钓鱼邮件流水线防护', () => {
       const m = await addPhishingMessage({ fromAddress: 'billing@hybrid.unrelated-au.example.com.au' });
       const result = await processMessage(m.id);
       assert.equal(result.security, 'dangerous');
-      assert.equal(result.securitySource, 'hybrid');
+      assert.equal(result.securitySource, 'rules');
       const [row] = await env.db.select().from(env.schema.messageInsights).where(eq(env.schema.messageInsights.messageId, m.id));
       assert.equal(row?.phishing?.verdict, 'safe', 'AI 自己判为安全');
     } finally {
@@ -487,9 +489,36 @@ describe('钓鱼邮件流水线防护', () => {
       }
       assert.equal(row?.phishing?.verdict, 'dangerous');
       const detail = await mailMod.getMessage({ accountIds: null }, m.id);
-      assert.equal(detail?.security?.verdict, 'dangerous');
-      assert.equal(detail?.security?.source, 'hybrid');
+      assert.equal(detail?.security?.verdict, 'suspicious');
+      assert.equal(detail?.security?.source, 'ai');
+      assert.equal(detail?.insight?.priority, 'high');
+      const scope = { accountIds: null };
+      const cautions = await mailMod.searchMessages({ scope, q: 'is:suspicious priority:high', limit: 100 });
+      assert.ok(cautions.items.some((x) => x.id === m.id));
+      const dangerous = await mailMod.searchMessages({ scope, q: 'is:dangerous', limit: 100 });
+      assert.ok(!dangerous.items.some((x) => x.id === m.id));
       assert.equal((await web.request('/api/v1/messages/999999/reanalyze', { method: 'POST', headers: { 'x-damail': '1' } })).status, 404);
+    } finally {
+      await security.saveSecuritySettings({});
+    }
+  });
+
+  test('联合模式下单独的 AI 告警保留正常订阅通知', async () => {
+    const security = await import('../src/services/security.js');
+    await security.saveSecuritySettings({ mode: 'hybrid' });
+    try {
+      const m = await addPhishingMessage({
+        fromName: 'Updates', fromAddress: 'updates@newsletter.example',
+        subject: 'AI-PHISH Subscription reminder', textBody: 'Subscription reminder', htmlBody: null,
+      });
+      const before = (await notifyJobs()).length;
+      const result = await processMessage(m.id);
+      assert.equal(result.security, 'suspicious');
+      assert.equal(result.securitySource, 'ai');
+      assert.deepEqual((await notifyJobs()).slice(before).map((n) => n.event), ['message.verification']);
+      const detail = await mailMod.getMessage({ accountIds: null }, m.id);
+      assert.equal(detail?.insight?.needsReply, true);
+      assert.deepEqual(detail?.insight?.extracted.actionItems, ['登录 AWS 账户检查支付方式']);
     } finally {
       await security.saveSecuritySettings({});
     }

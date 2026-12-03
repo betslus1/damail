@@ -94,7 +94,7 @@ describe('钓鱼检测规则包', () => {
     assert.equal(rules({ trustedSenders: ['b.example', 'a.example'] }).fingerprint, rules({ trustedSenders: ['a.example', 'b.example', 'a.example'] }).fingerprint);
   });
 
-  test('检测方式：rules 只看规则，ai 用 AI 的等级和理由，hybrid 取更严重的、AI 不能调低', () => {
+  test('联合检测保留规则危险结果，只有 AI 告警时仅提示可疑', () => {
     const report = analyzeSecurity(phish);
     assert.equal(report.verdict, 'dangerous');
     const aiSafe = { verdict: 'safe' as const, score: 3, reasons: [] };
@@ -110,13 +110,17 @@ describe('钓鱼检测规则包', () => {
 
     const hybrid = resolveSecurity(report, aiSafe, 'hybrid');
     assert.equal(hybrid.verdict, 'dangerous', 'AI 判为安全不能把规则的危险调低');
-    assert.equal(hybrid.source, 'hybrid');
+    assert.equal(hybrid.source, 'rules');
 
     const safeReport = analyzeSecurity({ ...phish, fromName: 'Friend', htmlBody: '<p>hi</p>', subject: 'hi' });
     const raised = resolveSecurity(safeReport, aiBad, 'hybrid');
-    assert.equal(raised.verdict, 'dangerous');
+    assert.equal(raised.verdict, 'suspicious');
+    assert.equal(raised.source, 'ai');
     assert.equal(raised.score, 90);
     assert.deepEqual(raised.signals.at(-1), { code: 'ai_reason', weight: 0, params: { reason: '链接指向 S3' } });
+    const supported = resolveSecurity({ ...report, verdict: 'suspicious' }, aiBad, 'hybrid');
+    assert.equal(supported.verdict, 'dangerous');
+    assert.equal(supported.source, 'hybrid');
   });
 
   test('交给 AI 的事实：拆开跟踪链接后的真实域名与外层跳转域、认证结果；受信任发件人需正向认证才跳过', () => {
@@ -134,6 +138,8 @@ describe('钓鱼检测规则包', () => {
     assert.match(facts, /abc\.r\.us-east-1\.awstrack\.me/);
     assert.match(facts, /dmarc=pass/);
     assert.match(facts, /第一次来信/);
+    const opaque = securityFacts({ ...phish, htmlBody: '<a href="https://mandrillapp.com/track/click/123/abc">Manage subscription</a>' });
+    assert.match(opaque ?? '', /mandrillapp\.com（邮件平台域名，最终目标未核实）/);
     const trusted = rules({ trustedSenders: ['unrelated.example'] });
     assert.equal(securityFacts({ ...phish, headers: passHeaders }, trusted), null);
     assert.notEqual(securityFacts({ ...phish, headers: null }, trusted), null, '无认证头时受信任名单不生效');

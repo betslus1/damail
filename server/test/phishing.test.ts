@@ -64,6 +64,27 @@ describe('钓鱼规则检测', () => {
     assert.deepEqual(r.auth, { spf: 'pass', dkim: 'pass', dmarc: 'pass', domain: 'amazon.com' });
   });
 
+  test('经认证的列表退订地址保留托管标记，正文其他操作不会为它加重计分', () => {
+    const unsubscribe = 'https://dm-cn.aliyuncs.com/trace/list/unsubscribe';
+    const header = `List-Unsubscribe: <${unsubscribe}>\r\nAuthentication-Results: mx.example; dmarc=pass header.from=example.com`;
+    const footer = `<a href="${unsubscribe}">Unsubscribe</a>`;
+    const msg = input({
+      fromAddress: 'news@example.com',
+      replyTo: [{ address: 'help@gmail.com' }],
+      firstContact: true,
+      headers: header,
+      subject: 'Update your payment method',
+      htmlBody: `<a href="https://example.com/account">Update payment method</a>${footer}`,
+    });
+    const report = analyzeSecurity(msg);
+    assert.equal(report.verdict, 'suspicious');
+    assert.equal(report.signals.find((s) => s.code === 'link_hosted')?.weight, 25);
+    assert.deepEqual(report.links[0]?.flags, ['hosted']);
+    const sameTarget = analyzeSecurity({ ...msg, htmlBody: footer + `<a href="${unsubscribe}">Sign in</a>` });
+    assert.equal(sameTarget.signals.find((s) => s.code === 'link_hosted')?.weight, 35);
+    assert.equal(analyzeSecurity({ ...msg, headers: null }).verdict, 'dangerous');
+  });
+
   test('多条 Authentication-Results 时只认最上面那条，忽略下面伪造的 pass', () => {
     const headers = [
       'Received: from mail.evil.example by mx.example.net',

@@ -1,6 +1,7 @@
 import { open } from 'node:fs/promises';
 import path from 'node:path';
 import { and, desc, eq, inArray, isNull, lt, ne, not, or, sql, type SQL } from 'drizzle-orm';
+import { z } from 'zod';
 import { config } from '../config.js';
 import { db } from '../db/index.js';
 import { folders, messageSecurity, messages, settings, type Message, type MessageInsight, type MessageSecurity } from '../db/schema.js';
@@ -38,18 +39,22 @@ const CACHE_MS = 60_000;
 let cached: { rules: CompiledRules; at: number } | null = null;
 
 /** 管理员对内置规则包的覆盖（阈值、单条信号分数、受信任的发件人）；读不出来时按没有覆盖处理 */
-export async function getSecuritySettings(): Promise<SecuritySettings> {
-  const row = await db.query.settings.findFirst({ where: eq(settings.key, SETTINGS_KEY) });
+export async function getSecuritySettings(reader: Pick<typeof db, 'query'> = db): Promise<SecuritySettings> {
+  const row = await reader.query.settings.findFirst({ where: eq(settings.key, SETTINGS_KEY) });
   const parsed = securitySettingsSchema.safeParse(row?.value ?? {});
   return parsed.success ? parsed.data : EMPTY_SETTINGS;
 }
 
-export async function saveSecuritySettings(input: unknown): Promise<SecuritySettings> {
-  const value = securitySettingsSchema.parse(input);
-  await db
-    .insert(settings)
-    .values({ key: SETTINGS_KEY, value })
-    .onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date() } });
+export async function saveSecuritySettings(input: unknown, operation: 'replace' | 'patch' = 'replace'): Promise<SecuritySettings> {
+  const value = await db.transaction(async (tx) => {
+    // 首次保存时还没有可锁的设置行。让不同设置页的写入依次读取最新值。
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('damail:security-settings'))`);
+    const candidate = operation === 'patch' ? { ...(await getSecuritySettings(tx)), ...z.record(z.string(), z.unknown()).parse(input) } : input;
+    const next = securitySettingsSchema.parse(candidate);
+    await tx.insert(settings).values({ key: SETTINGS_KEY, value: next })
+      .onConflictDoUpdate({ target: settings.key, set: { value: next, updatedAt: new Date() } });
+    return next;
+  });
   cached = null;
   // 规则变了，风险邮件列表和数量要跟着变：后台按新规则补算
   void backfillSecurity();
@@ -269,8 +274,7 @@ export async function securityFor(list: { m: Message; insight: Pick<MessageInsig
 }
 
 /**
- * 停止放大钓鱼邮件：可疑或危险邮件的 AI 摘要不允许标成高优先级、需要回复，待办替换成核实提醒；
- * 危险邮件同时清空验证码，避免推送或突出显示钓鱼邮件里的假验证码。
+ * 危险邮件展示核实提醒并隐藏敏感操作。可疑邮件保留用户原有的分类、待办和提醒。
  */
 export function guardInsight<T extends Pick<MessageInsight, 'priority' | 'needsReply' | 'extracted'>>(insight: T, verdict: SecurityVerdict): T;
 export function guardInsight<T extends Pick<MessageInsight, 'priority' | 'needsReply' | 'extracted'>>(insight: T | null, verdict: SecurityVerdict): T | null;
@@ -278,14 +282,14 @@ export function guardInsight<T extends Pick<MessageInsight, 'priority' | 'needsR
   insight: T | null,
   verdict: SecurityVerdict,
 ): T | null {
-  if (!insight || verdict === 'safe') return insight;
+  if (!insight || verdict !== 'dangerous') return insight;
   return {
     ...insight,
     priority: insight.priority === 'high' ? 'normal' : insight.priority,
     needsReply: false,
     extracted: {
       ...insight.extracted,
-      ...(verdict === 'dangerous' ? { codes: [] } : {}),
+      codes: [],
       actionItems: [L('不要点击邮件里的链接，自己打开官网登录核实', "Don't click links in this email; sign in through the official website yourself")],
     },
   };
@@ -308,8 +312,10 @@ export function riskVerdictSql(mode: SecurityMode, messageId: SQL, phishing: SQL
   const ai = sql`(${phishing}->>'verdict')`;
   if (mode === 'rules') return rules;
   if (mode === 'ai') return sql`coalesce(${ai}, ${rules})`;
-  return sql`(CASE WHEN ${ai} = 'dangerous' OR ${rules} = 'dangerous' THEN 'dangerous'
-    WHEN ${ai} = 'suspicious' OR ${rules} = 'suspicious' THEN 'suspicious' ELSE coalesce(${rules}, ${ai}) END)`;
+  return sql`(CASE ${rules}
+    WHEN 'dangerous' THEN 'dangerous'
+    WHEN 'suspicious' THEN CASE WHEN ${ai} = 'dangerous' THEN 'dangerous' ELSE 'suspicious' END
+    ELSE CASE WHEN ${ai} IN ('suspicious', 'dangerous') THEN 'suspicious' ELSE coalesce(${rules}, ${ai}) END END)`;
 }
 
 export function riskCondSql(mode: SecurityMode, filter: RiskFilter, messageId: SQL, phishing: SQL): SQL {
