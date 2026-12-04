@@ -181,6 +181,10 @@ GreenMail 容器提供本地测试邮箱，开发全程不需要真实邮箱。�
 
 请**不要**在公开 Issue 中报告安全问题，请通过 [GitHub 私密漏洞报告](https://github.com/gopkg-dev/damail/security/advisories/new)提交，我们会尽快回复。
 
+## 社区
+
+- [LINUX DO](https://linux.do/)（中文技术社区）
+
 ## 许可证
 
 [MIT](LICENSE)
