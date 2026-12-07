@@ -1,5 +1,5 @@
 import { CheckOutlined } from '@ant-design/icons';
-import { Alert, App, Button, Card, Flex, Typography } from 'antd';
+import { Alert, App, Button, Card, Flex, Switch, Typography } from 'antd';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { SecurityMode } from '../../../api';
@@ -27,6 +27,13 @@ export function SecurityModePage() {
   const { query, save } = useSecuritySettings();
   const stats = useStats();
   const [saving, setSaving] = useState<SecurityMode | null>(null);
+  const [savingJunk, setSavingJunk] = useState(false);
+  const saveJunk = async (field: 'autoJunkDangerous' | 'autoJunkSpam', value: boolean) => {
+    setSavingJunk(true);
+    try { await save({ [field]: value }); message.success(t.common.saved); }
+    catch (e) { message.error((e as Error).message); }
+    finally { setSavingJunk(false); }
+  };
   const p = t.security.page;
 
   // 检测方式不影响规则检测结果，切换后不用重算，点一下就保存
@@ -96,6 +103,13 @@ export function SecurityModePage() {
                 )}
               </Card>
 
+              <Card size="small" title={p.autoJunkTitle} styles={{ body: { paddingBlock: 0 } }}>
+                <div className="setting-rows">
+                  <SettingRow title={p.autoJunkDangerous} desc={p.autoJunkDangerousDesc}><Switch checked={settings.autoJunkDangerous} disabled={savingJunk} onChange={(v) => void saveJunk('autoJunkDangerous', v)} /></SettingRow>
+                  <SettingRow title={p.autoJunkSpam} desc={p.autoJunkSpamDesc}><Switch checked={settings.autoJunkSpam} disabled={savingJunk} onChange={(v) => void saveJunk('autoJunkSpam', v)} /></SettingRow>
+                  <Alert type="info" showIcon title={p.autoJunkNote} style={{ marginBlock: 12 }} />
+                </div>
+              </Card>
               <Card size="small" title={p.overview} styles={{ body: { paddingBlock: 0 } }}>
                 <div className="setting-rows">
                   <OverviewRow

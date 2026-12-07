@@ -55,6 +55,12 @@ const zh = {
   imagesConfirmOk: '仍要显示',
   // 设置 · 安全检测
   page: {
+    autoJunkTitle: '自动隔离',
+    autoJunkDangerous: '将危险邮件移至垃圾邮件',
+    autoJunkDangerousDesc: '仅在危险等级有本地规则支持时移动新邮件。单独 AI 告警不会触发。',
+    autoJunkSpam: '将 AI 判定的垃圾邮件移至垃圾邮件',
+    autoJunkSpamDesc: '需要开启新邮件 AI 分析。',
+    autoJunkNote: '仅处理新收件箱邮件；不删除邮件，不移动历史邮件。默认关闭。需要邮箱提供垃圾邮件文件夹。',
     save: '保存',
     loadFailed: '加载安全检测设置失败',
     defaultValue: (n: number) => `默认 ${n}`,
@@ -244,6 +250,12 @@ const en: typeof zh = {
   imagesConfirmContent: 'This email is flagged as high-risk phishing. Loading remote images can let the sender know you opened the email. Continue?',
   imagesConfirmOk: 'Show anyway',
   page: {
+    autoJunkTitle: 'Automatic quarantine',
+    autoJunkDangerous: 'Move dangerous mail to Junk',
+    autoJunkDangerousDesc: 'Moves new mail only when local rules support the dangerous verdict. AI-only warnings do not trigger this action.',
+    autoJunkSpam: 'Move AI-classified spam to Junk',
+    autoJunkSpamDesc: 'Requires automatic AI analysis of new mail.',
+    autoJunkNote: 'Applies to new inbox messages only. No deletion or historical bulk moves. Off by default. Requires a recognized Junk folder.',
     save: 'Save',
     loadFailed: 'Failed to load security check settings',
     defaultValue: (n: number) => `Default ${n}`,
@@ -431,6 +443,12 @@ const ru: typeof zh = {
   imagesConfirmContent: 'Письмо отмечено как опасное. Загрузка изображений может сообщить отправителю, что вы открыли письмо. Продолжить?',
   imagesConfirmOk: 'Всё равно показать',
   page: {
+    autoJunkTitle: 'Автоматическая изоляция',
+    autoJunkDangerous: 'Перемещать опасные письма в спам',
+    autoJunkDangerousDesc: 'Только если опасный результат подтверждён локальными признаками. Одна лишь оценка ИИ не приводит к перемещению.',
+    autoJunkSpam: 'Перемещать распознанный ИИ спам в спам',
+    autoJunkSpamDesc: 'Требуется автоматический анализ новых писем.',
+    autoJunkNote: 'Только новые входящие. Без удаления и массового перемещения старых писем. По умолчанию выключено. Требуется папка «Спам», распознанная сервером.',
     save: 'Сохранить',
     loadFailed: 'Не удалось загрузить настройки безопасности',
     defaultValue: (n: number) => `По умолчанию: ${n}`,

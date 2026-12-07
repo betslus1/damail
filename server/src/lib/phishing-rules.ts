@@ -193,6 +193,8 @@ export type SecurityMode = (typeof SECURITY_MODES)[number];
 
 export const securitySettingsSchema = z.object({
   mode: z.enum(SECURITY_MODES).default('rules'),
+  autoJunkDangerous: z.boolean().default(false),
+  autoJunkSpam: z.boolean().default(false),
   /** null 表示用规则包的阈值 */
   thresholds: thresholdsSchema.nullable().default(null),
   /** 单条信号的分数覆盖；0 表示关闭这条信号 */
@@ -231,6 +233,8 @@ export const securitySettingsSchema = z.object({
 export type SecuritySettings = z.infer<typeof securitySettingsSchema>;
 export const EMPTY_SETTINGS: SecuritySettings = {
   mode: 'rules',
+  autoJunkDangerous: false,
+  autoJunkSpam: false,
   thresholds: null,
   weights: {},
   trustedSenders: [],
@@ -297,7 +301,7 @@ export function compileRules(pack: RulePack, settings: SecuritySettings = EMPTY_
     tokens: [...new Set(b.tokens.map(normalizeLabel))],
   }));
   // 检测方式不影响规则检测的结果（AI 判断另存在邮件分析里），不计入指纹，切换时不用重算
-  const { mode, ...ruleSettings } = settings;
+  const { mode, autoJunkDangerous, autoJunkSpam, ...ruleSettings } = settings;
   return {
     fingerprint: createHash('sha256').update(JSON.stringify([ENGINE_VERSION, pack, ruleSettings])).digest('hex').slice(0, 16),
     packVersion: pack.version,

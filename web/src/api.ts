@@ -205,6 +205,8 @@ export type CustomBrand = {
 /** 管理员对内置钓鱼检测规则包的覆盖 */
 export type SecuritySettings = {
   mode: SecurityMode;
+  autoJunkDangerous: boolean;
+  autoJunkSpam: boolean;
   thresholds: SecurityThresholds | null;
   weights: Partial<Record<SecuritySignalCode, number>>;
   trustedSenders: string[];

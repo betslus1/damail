@@ -25,7 +25,8 @@ import { DeferredError, enqueue, registerJob, RetryableError } from './jobs.js';
 import { appUrl, notifyChannel, type EventName, type Notice } from './notify.js';
 import { listRules, ruleMatches } from './rules.js';
 import { allLabelIds, applyAiLabels, messageLabelIds, promptLabels } from './labels.js';
-import { aiSecurityFacts, ensureSecurity, guardInsight, resolveFor, SAFE_REPORT } from './security.js';
+import { aiSecurityFacts, ensureSecurity, getSecuritySettings, guardInsight, resolveFor, SAFE_REPORT } from './security.js';
+import { autoJunkReason } from '../lib/auto-junk.js';
 import type { ResolvedSecurity, SecurityReport, SecurityVerdict } from '../lib/phishing.js';
 
 const ALL = { accountIds: null };
@@ -305,6 +306,27 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
 
   // 垃圾邮件里的新邮件只为了不漏掉验证码：不执行规则，也只推送验证码，免得垃圾邮件触发动作、刷屏
   const junk = await inJunk(m.folderId);
+
+  // Optional quarantine applies only to new inbox processing, not reanalysis or backfill.
+  // Never run reply/move rules or expose codes for a message selected for quarantine.
+  if (!junk && !payload.reanalyze) {
+    const folder = await db.query.folders.findFirst({ where: eq(folders.id, m.folderId) });
+    if (folder && (folder.specialUse === '\\Inbox' || folder.path.toUpperCase() === 'INBOX')) {
+      const quarantine = autoJunkReason(await getSecuritySettings(), ruleSecurity.verdict, security.verdict, insight?.category);
+      if (quarantine) {
+        try {
+          const moved = await moveMessages(ALL, [m.id], 'junk');
+          result.autoJunk = { reason: quarantine, ...moved };
+          audit('system', 'security.auto_junk', { accountId: m.accountId, target: `message:${m.id}`, detail: { reason: quarantine, moved: moved.moved } });
+        } catch (err) {
+          result.autoJunkError = (err as Error).message;
+          audit('system', 'security.auto_junk', { accountId: m.accountId, target: `message:${m.id}`, detail: { reason: quarantine, error: result.autoJunkError } });
+          console.warn(`[security] Auto-junk failed for message ${m.id}`, (err as Error).message);
+        }
+        return result;
+      }
+    }
+  }
 
   // 2. 规则：移动、标记这些动作每个邮箱的副本各自执行；推送按渠道去重，同一封邮件只推一次
   const notified = new Set<number>(await notifiedForCopies(copies));
