@@ -89,8 +89,8 @@ async function addPhishingMessage(overrides: Partial<typeof env.schema.messages.
   return m!;
 }
 
-async function processMessage(id: number) {
-  await jobsMod.enqueue('process_message', { messageId: id });
+async function processMessage(id: number, extra: Record<string, unknown> = {}) {
+  await jobsMod.enqueue('process_message', { messageId: id, ...extra });
   const end = Date.now() + 15000;
   while (Date.now() < end) {
     const rows = await env.db
@@ -180,6 +180,23 @@ after(async () => {
 });
 
 describe('钓鱼邮件流水线防护', () => {
+  test('opt-in quarantine runs before AI and reports missing Junk without sending notifications', async () => {
+    const security = await import('../src/services/security.js');
+    await security.saveSecuritySettings({ autoJunkDangerous: true });
+    try {
+      const m = await addPhishingMessage({ threadId: 'auto-junk-missing-folder' });
+      const before = (await notifyJobs()).length;
+      const result = await processMessage(m.id, { autoJunkEligible: true });
+      assert.equal(result.security, 'dangerous');
+      assert.equal(typeof result.autoJunkError, 'string');
+      assert.equal((await notifyJobs()).length, before);
+      assert.equal(await env.db.query.messageInsights.findFirst({ where: eq(env.schema.messageInsights.messageId, m.id) }), undefined);
+      assert.equal((await env.db.query.messages.findFirst({ where: eq(env.schema.messages.id, m.id) }))?.folderId, inboxId);
+    } finally {
+      await security.saveSecuritySettings({});
+    }
+  });
+
   test('钓鱼邮件：入库保留原始摘要，通知/详情/列表/搜索/统计按当前风险实时降级与排除', async () => {
     const m = await addPhishingMessage({ threadId: 'phish-guard-read-1' });
     const before = (await notifyJobs()).length;

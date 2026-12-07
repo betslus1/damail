@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { and, arrayOverlaps, desc, eq, inArray, isNull, not, sql } from 'drizzle-orm';
 import type { AuthContext } from '../auth/index.js';
 import { db } from '../db/index.js';
@@ -228,6 +229,38 @@ registerJob(
   3,
 );
 
+/** Stable identity across an IMAP move that changes the local message ID. */
+function quarantineIdentity(m: Message) {
+  return createHash('sha256').update(JSON.stringify([m.accountId, m.messageId, m.fromAddress, m.subject, m.date.toISOString()])).digest('hex');
+}
+
+async function previouslyQuarantined(identity: string) {
+  return Boolean(await db.query.jobs.findFirst({
+    columns: { id: true },
+    where: and(eq(jobs.type, 'process_message'), eq(jobs.status, 'done'),
+      sql`${jobs.result}->'autoJunk'->>'identity' = ${identity}`,
+      sql`coalesce((${jobs.result}->'autoJunk'->>'moved')::int, 0) > 0`),
+  }));
+}
+
+async function quarantineIncoming(m: Message, reason: 'dangerous' | 'spam', identity: string, result: Record<string, unknown>) {
+  try {
+    // Re-check the current location. Do not move mail the user has just filed elsewhere.
+    const current = await db.query.messages.findFirst({ where: eq(messages.id, m.id), columns: { folderId: true } });
+    if (!current || current.folderId !== m.folderId) {
+      result.autoJunkSkipped = 'location changed';
+      return;
+    }
+    const moved = await moveMessages(ALL, [m.id], 'junk');
+    result.autoJunk = { reason, identity, ...moved };
+    audit('system', 'security.auto_junk', { accountId: m.accountId, target: `message:${m.id}`, detail: { reason, moved: moved.moved } });
+  } catch (err) {
+    result.autoJunkError = (err as Error).message;
+    audit('system', 'security.auto_junk', { accountId: m.accountId, target: `message:${m.id}`, detail: { reason, error: result.autoJunkError } });
+    console.warn(`[security] Auto-junk failed for message ${m.id}`, (err as Error).message);
+  }
+}
+
 async function processMessage(m: Message, payload: Record<string, unknown>, lastAttempt: boolean) {
   const result: Record<string, unknown> = {};
   const copies = await copiesOf(m);
@@ -238,6 +271,30 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
     ruleSecurity = await ensureSecurity(m);
   } catch (err) {
     console.warn(`[security] 邮件 ${m.id} 流水线安全检测失败，按安全处理`, (err as Error).message);
+  }
+
+  // Only fresh sync events opt into quarantine. Backfill, reanalysis and old queued
+  // tasks never move mail. A restored message is not automatically quarantined again.
+  let quarantineSettings: Awaited<ReturnType<typeof getSecuritySettings>> | null = null;
+  let quarantineId: string | null = null;
+  if (payload.autoJunkEligible === true && !payload.analyzeOnly && !payload.reanalyze) {
+    const folder = await db.query.folders.findFirst({ where: eq(folders.id, m.folderId) });
+    if (folder && (folder.specialUse === '\\Inbox' || folder.path.toUpperCase() === 'INBOX')) {
+      const settings = await getSecuritySettings();
+      if (settings.autoJunkDangerous || settings.autoJunkSpam) {
+        quarantineSettings = settings;
+        quarantineId = quarantineIdentity(m);
+        if (await previouslyQuarantined(quarantineId)) return { ...result, autoJunkSkipped: 'previously quarantined; preserve restored mail' };
+        // A dangerous local verdict is sufficient in rules/hybrid modes. Do not
+        // send such mail to AI or wait for an AI queue before quarantining it.
+        if (settings.mode !== 'ai' && autoJunkReason(settings, ruleSecurity.verdict, ruleSecurity.verdict) === 'dangerous') {
+          result.security = 'dangerous';
+          result.securitySource = 'rules';
+          await quarantineIncoming(m, 'dangerous', quarantineId, result);
+          return result;
+        }
+      }
+    }
   }
 
   // 1. AI 分析（入库保留原始摘要，读取、规则和通知时按当前安全等级实时降级，避免误报后不可恢复）
@@ -307,24 +364,12 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
   // 垃圾邮件里的新邮件只为了不漏掉验证码：不执行规则，也只推送验证码，免得垃圾邮件触发动作、刷屏
   const junk = await inJunk(m.folderId);
 
-  // Optional quarantine applies only to new inbox processing, not reanalysis or backfill.
-  // Never run reply/move rules or expose codes for a message selected for quarantine.
-  if (!junk && !payload.reanalyze) {
-    const folder = await db.query.folders.findFirst({ where: eq(folders.id, m.folderId) });
-    if (folder && (folder.specialUse === '\\Inbox' || folder.path.toUpperCase() === 'INBOX')) {
-      const quarantine = autoJunkReason(await getSecuritySettings(), ruleSecurity.verdict, security.verdict, insight?.category);
-      if (quarantine) {
-        try {
-          const moved = await moveMessages(ALL, [m.id], 'junk');
-          result.autoJunk = { reason: quarantine, ...moved };
-          audit('system', 'security.auto_junk', { accountId: m.accountId, target: `message:${m.id}`, detail: { reason: quarantine, moved: moved.moved } });
-        } catch (err) {
-          result.autoJunkError = (err as Error).message;
-          audit('system', 'security.auto_junk', { accountId: m.accountId, target: `message:${m.id}`, detail: { reason: quarantine, error: result.autoJunkError } });
-          console.warn(`[security] Auto-junk failed for message ${m.id}`, (err as Error).message);
-        }
-        return result;
-      }
+  // AI-assisted phishing and spam decisions are considered after analysis.
+  if (!junk && quarantineSettings && quarantineId) {
+    const reason = autoJunkReason(quarantineSettings, ruleSecurity.verdict, security.verdict, insight?.category);
+    if (reason) {
+      await quarantineIncoming(m, reason, quarantineId, result);
+      return result;
     }
   }
 
@@ -387,7 +432,7 @@ async function inJunk(folderId: number) {
 /** 同步到新邮件时调用：只处理收件箱和垃圾邮件里的、近期的邮件（首次回溯和移回收件箱的旧邮件不触发） */
 export async function onNewMessage(messageId: number, date: Date) {
   if (Date.now() - date.getTime() > 3 * 86400_000) return;
-  await enqueue('process_message', { messageId });
+  await enqueue('process_message', { messageId, autoJunkEligible: true });
 }
 
 /** 对最近的收件箱邮件补做 AI 分析（不执行规则、不推送） */
