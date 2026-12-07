@@ -4887,3 +4887,5 @@ a.app-logo:focus-visible {
   .overview-page { padding-inline: 8px; }
   .overview-mobile-metrics { gap: 4px; }
 }
+
+.overview-summary-cutoff { display: block; font-size: 12px; margin-bottom: 8px; overflow-wrap: anywhere; }

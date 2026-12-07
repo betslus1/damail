@@ -1,6 +1,6 @@
-import { EditOutlined, RightOutlined } from '@ant-design/icons';
-import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Card, Flex, Grid, Skeleton, Typography, theme } from 'antd';
+import { EditOutlined, ReloadOutlined, RightOutlined } from '@ant-design/icons';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Alert, App, Button, Card, Flex, Grid, Skeleton, Typography, theme } from 'antd';
 import dayjs from 'dayjs';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
@@ -44,10 +44,27 @@ export function OverviewPage({ username }: { username: string }) {
   const needsReply = useThreads('inbox', NEEDS_REPLY_Q);
   const important = useThreads('important', 'is:unread');
   const report = useLatestDaily();
+  const qc = useQueryClient();
+  const { message } = App.useApp();
+  const payable = useQuery({
+    queryKey: ['threads', 'overview', 'payable'],
+    queryFn: () => api<Report['data']['bills']>('/api/v1/reports/payable'),
+    enabled: !mobile,
+  });
+  const refresh = useMutation({
+    mutationFn: () => api<Report>('/api/admin/reports/generate', { method: 'POST', body: { kind: 'daily', date: dayjs().format('YYYY-MM-DD') } }),
+    onSuccess: (r) => {
+      qc.setQueryData(['report', String(r.id)], r);
+      void qc.invalidateQueries({ queryKey: ['reports'] });
+      void qc.invalidateQueries({ queryKey: ['threads', 'overview'] });
+      message.success(t.reports.regenerated);
+    },
+    onError: (e) => message.error(e.message),
+  });
 
   const st = stats.data;
   const broken = (accounts.data ?? []).filter((a) => a.status === 'error');
-  const bills = (report.data?.data.bills ?? []).filter((b) => !b.dueDate || !dayjs(b.dueDate).isBefore(dayjs(), 'day'));
+  const bills = payable.data ?? [];
   const now = dayjs();
 
   const tiles: Array<{ title: string; value: number | undefined; to: string; hint: string; warn?: boolean }> = [
@@ -110,18 +127,22 @@ export function OverviewPage({ username }: { username: string }) {
         />
       )}
 
-      {report.data?.summary && (
-        <Card
+      <Card
           size="small"
-          title={mobile ? t.overview.mobileSummary : t.overview.todaySummary(dayjs(report.data.createdAt).format(t.overview.summaryTime))}
-          extra={<Typography.Link onClick={() => navigate(`/reports/${report.data!.id}`)}>{t.overview.viewDaily} {mobile && <RightOutlined style={{ fontSize: 10 }} />}</Typography.Link>}
+          title={t.overview.summaryTitle}
+          extra={
+            <Flex align="center" gap={6} wrap>
+              <Button type="text" size="small" icon={<ReloadOutlined />} loading={refresh.isPending} title={t.overview.refreshSummary} aria-label={t.overview.refreshSummary} onClick={() => refresh.mutate()} />
+              {report.data && <Typography.Link onClick={() => navigate(`/reports/${report.data!.id}`)}>{t.overview.viewDaily} {mobile && <RightOutlined style={{ fontSize: 10 }} />}</Typography.Link>}
+            </Flex>
+          }
           className="overview-summary"
           // 大屏时摘要按内容撑开，和下面的列表卡片分页面高度，页面本身不滚动；小屏最多露出五条，多的在卡片里滚动（见 styles.css）
           style={{ background: token.colorFillQuaternary }}
         >
-          <Summary text={report.data.summary} />
+          {report.data && <Typography.Text type="secondary" className="overview-summary-cutoff">{t.overview.summaryAsOf(dayjs(report.data.data.until).format(t.overview.summaryTime))}</Typography.Text>}
+          {report.data?.summary ? <Summary text={report.data.summary} /> : <Typography.Text type="secondary">{t.overview.summaryMissing}</Typography.Text>}
         </Card>
-      )}
 
       {!mobile && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
         {tiles.map((tile) => (
@@ -153,8 +174,9 @@ export function OverviewPage({ username }: { username: string }) {
           empty={t.overview.needsReplyEmpty}
         />
         <ThreadCard title={t.overview.importantUnread} q={important} more="/mail?view=important" view="important" empty={t.overview.importantEmpty} />
-        {bills.length > 0 && (
+        {(bills.length > 0 || payable.isError) && (
           <Card size="small" title={t.overview.bills} styles={{ body: { paddingBlock: 4 } }}>
+            {payable.isError && <Alert type="error" showIcon title={t.overview.billsLoadError} />}
             {bills.map((b) => (
               <Row key={b.id} onOpen={() => navigate(`/mail?view=all&thread=${encodeURIComponent(b.threadId)}`)}>
                 <div style={{ minWidth: 0, flex: 1 }}>
