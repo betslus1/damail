@@ -148,9 +148,12 @@ describe('任务推迟', () => {
     await jobsMod.enqueue('test_defer', {});
     await jobsMod.startJobs();
     try {
-      for (let i = 0; i < 100 && calls === 0; i++) await sleep(50);
-      await sleep(100);
-      const job = await env.db.query.jobs.findFirst({ where: (j, { eq }) => eq(j.type, 'test_defer') });
+      const findJob = () => env.db.query.jobs.findFirst({ where: (j, { eq }) => eq(j.type, 'test_defer') });
+      let job = await findJob();
+      for (let i = 0; i < 200 && !(calls > 0 && job?.status === 'queued'); i++) {
+        await sleep(50);
+        job = await findJob();
+      }
       assert.equal(calls, 1);
       assert.equal(job!.status, 'queued', '推迟后重新排队，不判失败');
       assert.equal(job!.attempts, 0, '不消耗重试次数');

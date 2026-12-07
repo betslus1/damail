@@ -8,6 +8,7 @@ import { currentLocale, intlLocale, L, t } from '../i18n/index.js';
 import { prompt } from './catalog.js';
 import { appUrl, emitEvent } from './notify.js';
 import { hasReplySql } from './reply-state.js';
+import { riskCondSql, securityMode } from './security.js';
 
 /**
  * 日报 / 周报：统计、重要邮件、待回复、账单都直接用 SQL 算出来，AI 只在这些数据上写一段摘要。
@@ -168,6 +169,7 @@ function toBill(r: BillRow): ReportData['bills'][number] {
 /** Live inbox payment requests; old unclassified amounts are not debts.
  * This is a mail triage list, not a payment ledger. Keep overdue requests visible. */
 export async function listPayableBills(): Promise<ReportData['bills']> {
+  const dangerous = riskCondSql(await securityMode(), 'dangerous', sql`m.id`, sql`i.phishing`);
   const bills = await rows<BillRow>(sql`
     WITH candidates AS (
       SELECT DISTINCT ON (coalesce(m.message_id, m.id::text), lower(coalesce(m.from_address, '')), m.subject)
@@ -177,6 +179,7 @@ export async function listPayableBills(): Promise<ReportData['bills']> {
       JOIN folders f ON f.id = m.folder_id
       WHERE i.category = 'finance' AND i.extracted->>'paymentStatus' = 'due'
         AND (f.special_use = '\\Inbox' OR upper(f.path) = 'INBOX')
+        AND NOT coalesce(${dangerous}, false)
         AND NOT ${isIgnoredSql(sql`m.from_address`)}
         AND NOT EXISTS (SELECT 1 FROM accounts a WHERE lower(a.email) = lower(m.from_address))
       ORDER BY coalesce(m.message_id, m.id::text), lower(coalesce(m.from_address, '')), m.subject, m.date DESC, m.id
@@ -190,6 +193,7 @@ export async function collectReportData(start: Date, until: Date, prevStart: Dat
   // 总数、分类、重要、待回复等按邮件算，同一封收到多个邮箱只算一次；按邮箱的统计里每个邮箱各算各的
   const recv = receivedCte(start, until, { skipIgnored: true, acrossAccounts: true });
   const recvPerAccount = receivedCte(start, until, { skipIgnored: true });
+  const dangerous = riskCondSql(await securityMode(), 'dangerous', sql`recv.id`, sql`i.phishing`);
   const [totals] = await rows<{ received: string; analyzed: string; verification: string }>(sql`
     WITH ${recv}
     SELECT count(*) AS received,
@@ -231,21 +235,21 @@ export async function collectReportData(start: Date, until: Date, prevStart: Dat
   const important = await rows<ItemRow>(sql`
     WITH ${recv}
     SELECT recv.*, i.summary FROM recv JOIN message_insights i ON i.message_id = recv.id
-    WHERE i.priority = 'high' AND i.category NOT IN ('verification', 'spam', 'marketing')
+    WHERE i.priority = 'high' AND i.category NOT IN ('verification', 'spam', 'marketing') AND NOT coalesce(${dangerous}, false)
     ORDER BY recv.date DESC LIMIT 10`);
 
   // 待回复：周期内收到、AI 判断需要回复、还没回复、仍在收件箱
   const needsReply = await rows<ItemRow>(sql`
     WITH ${receivedCte(start, until, { skipIgnored: true, acrossAccounts: true, resolveReplies: true })}
     SELECT recv.*, i.summary FROM recv JOIN message_insights i ON i.message_id = recv.id
-    WHERE i.needs_reply AND NOT recv.answered AND recv.in_inbox
+    WHERE i.needs_reply AND NOT recv.answered AND recv.in_inbox AND NOT coalesce(${dangerous}, false)
     ORDER BY recv.date DESC LIMIT 10`);
 
   const bills = await rows<BillRow>(sql`
     WITH ${recv}
     SELECT recv.*, i.summary, i.extracted->'amountDue' AS amount_due, i.extracted->>'dueDate' AS due_date
     FROM recv JOIN message_insights i ON i.message_id = recv.id
-    WHERE i.category = 'finance' AND i.extracted->>'paymentStatus' = 'due'
+    WHERE i.category = 'finance' AND i.extracted->>'paymentStatus' = 'due' AND NOT coalesce(${dangerous}, false)
     ORDER BY (i.extracted->>'dueDate') NULLS LAST, recv.date DESC LIMIT 8`);
 
   const [unread] = await rows<{ n: string }>(sql`
