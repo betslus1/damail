@@ -6,6 +6,7 @@ const zh = {
     starred: '星标',
     sent: '已发送',
     junk: '垃圾邮件',
+    risky: '风险邮件',
     waiting: '等回复',
     all: '全部邮件',
   } as Record<string, string>,
@@ -76,12 +77,16 @@ const zh = {
       'after:today': '今天',
       'after:7d': '近 7 天',
       'after:30d': '近 30 天',
+      'is:risky': '有风险',
+      'is:dangerous': '危险邮件',
+      'is:suspicious': '可疑邮件',
     } as Record<string, string>,
     flagDesc: {
       'is:needs-reply': '需要 AI 分析',
       'has:code': '需要 AI 分析',
       'after:7d': '含今天',
       'after:30d': '含今天',
+      'is:risky': '可疑或危险的钓鱼邮件',
     } as Record<string, string>,
     dates: {
       today: '今天',
@@ -130,6 +135,14 @@ const zh = {
         ],
       },
       {
+        title: '安全检测',
+        items: [
+          { insert: '有风险', desc: '可疑或危险' },
+          { insert: '危险邮件' },
+          { insert: '可疑邮件' },
+        ],
+      },
+      {
         title: '其他',
         items: [
           { insert: '""', label: '"精确短语"', desc: '整句匹配' },
@@ -150,6 +163,7 @@ const en: typeof zh = {
     starred: 'Starred',
     sent: 'Sent',
     junk: 'Junk',
+    risky: 'Risky',
     waiting: 'Awaiting reply',
     all: 'All Mail',
   },
@@ -219,12 +233,16 @@ const en: typeof zh = {
       'after:today': 'Today',
       'after:7d': 'Last 7 days',
       'after:30d': 'Last 30 days',
+      'is:risky': 'Risky',
+      'is:dangerous': 'Dangerous',
+      'is:suspicious': 'Suspicious',
     },
     flagDesc: {
       'is:needs-reply': 'Needs AI analysis',
       'has:code': 'Needs AI analysis',
       'after:7d': 'Including today',
       'after:30d': 'Including today',
+      'is:risky': 'Suspicious or dangerous phishing',
     },
     dates: {
       today: 'Today',
@@ -268,6 +286,14 @@ const en: typeof zh = {
           { insert: 'priority:', desc: 'high, normal, low' },
           { insert: 'is:needs-reply' },
           { insert: 'has:code' },
+        ],
+      },
+      {
+        title: 'Security checks',
+        items: [
+          { insert: 'is:risky', desc: 'Suspicious or dangerous' },
+          { insert: 'is:dangerous' },
+          { insert: 'is:suspicious' },
         ],
       },
       {
