@@ -5,7 +5,9 @@ import OpenAI from 'openai';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import { accounts, settings, type Extracted, type Message } from '../db/schema.js';
+import type { AiPhishing } from '../lib/phishing.js';
 import { decryptSecret, encryptSecret } from '../lib/crypto.js';
+import { truncateCodePoints } from '../lib/strip-nul.js';
 import { setAnthropicUsage, setOpenAIResponsesUsage, setOpenAIUsage, trackAi, type AiPurpose } from './ai-usage.js';
 import { RetryableError } from './jobs.js';
 import { parseRetryAfter, RateLimitError } from './ai-limit.js';
@@ -303,7 +305,14 @@ const InsightSchema = z.object({
   action_items: z.array(z.string()),
 });
 
-type InsightOutput = z.infer<typeof InsightSchema> & { labels?: string[] };
+// 安全检测选了 AI 时多输出的钓鱼判断；分数范围不写进 schema（部分结构化输出不支持），在 toInsight 里收紧
+const PhishingSchema = z.object({
+  verdict: z.enum(['safe', 'suspicious', 'dangerous']),
+  score: z.number(),
+  reasons: z.array(z.string()),
+});
+
+type InsightOutput = z.infer<typeof InsightSchema> & { labels?: string[]; phishing?: z.infer<typeof PhishingSchema> | null };
 
 /** 分析邮件时一起判断的标签（用户的标签列表）；提示词里用 L<id> 指代，避免名字里的特殊字符 */
 export type PromptLabel = { id: number; name: string; description: string };
@@ -328,6 +337,7 @@ export type Insight = {
   summary: string;
   needsReply: boolean;
   extracted: Extracted;
+  phishing: AiPhishing | null;
   model: string;
 };
 
@@ -336,21 +346,31 @@ const classifySystem = () => prompt('classify', { categories: categoryLines() })
 
 const MAX_BODY_CHARS = 20_000;
 
-function describeEmail(m: Message, accountEmail: string) {
+/** 中和邮件内容里伪造的分界标签，防止正文或主题闭合 </email_body> 或冒充 <security_facts> */
+export function neutralizePromptTags(text: string): string {
+  return text.replace(/<(?=\/?(?:security_facts|email_body))/gi, '‹');
+}
+
+export function describeEmail(m: Message, accountEmail: string, securityFacts?: string | null) {
   const fmt = (a: { name?: string; address?: string }) => (a.name ? `${a.name} <${a.address}>` : (a.address ?? ''));
-  const body = m.textBody ?? '';
-  const files = m.attachments.filter((a) => !a.inline).map((a) => a.filename ?? '未命名');
+  const rawBody = m.textBody ?? '';
+  const body = neutralizePromptTags(
+    rawBody.length > MAX_BODY_CHARS ? `${truncateCodePoints(rawBody, MAX_BODY_CHARS)}\n…（正文过长，后续内容省略）` : rawBody,
+  );
+  const files = m.attachments.filter((a) => !a.inline).map((a) => neutralizePromptTags(a.filename ?? '未命名'));
   return [
+    // 可信的系统安全事实放在攻击者可控的邮件头和正文之前
+    ...(securityFacts ? ['<security_facts>', neutralizePromptTags(securityFacts), '</security_facts>', ''] : []),
     `收件邮箱：${accountEmail}`,
-    `发件人：${fmt({ name: m.fromName ?? undefined, address: m.fromAddress ?? undefined })}`,
-    `收件人：${m.to.map(fmt).join(', ')}`,
-    ...(m.cc.length ? [`抄送：${m.cc.map(fmt).join(', ')}`] : []),
+    `发件人：${neutralizePromptTags(fmt({ name: m.fromName ?? undefined, address: m.fromAddress ?? undefined }))}`,
+    `收件人：${neutralizePromptTags(m.to.map(fmt).join(', '))}`,
+    ...(m.cc.length ? [`抄送：${neutralizePromptTags(m.cc.map(fmt).join(', '))}`] : []),
     `日期：${m.date.toISOString()}`,
-    `主题：${m.subject}`,
+    `主题：${neutralizePromptTags(m.subject)}`,
     ...(files.length ? [`附件：${files.join('、')}`] : []),
     '',
     '<email_body>',
-    body.length > MAX_BODY_CHARS ? `${body.slice(0, MAX_BODY_CHARS)}\n…（正文过长，后续内容省略）` : body,
+    body,
     '</email_body>',
   ].join('\n');
 }
@@ -359,7 +379,7 @@ function toInsight(o: InsightOutput, model: string): Insight {
   return {
     category: o.category,
     priority: o.priority,
-    summary: o.summary.slice(0, 200),
+    summary: truncateCodePoints(o.summary, 200),
     needsReply: o.needs_reply,
     extracted: {
       // 验证码一般是 4~10 位字母数字；更长的多半是链接里的 token，模型偶尔会误提取
@@ -371,6 +391,16 @@ function toInsight(o: InsightOutput, model: string): Insight {
       trackingNumbers: o.tracking_numbers,
       actionItems: o.action_items.slice(0, 5),
     },
+    phishing: o.phishing
+      ? {
+          verdict: o.phishing.verdict,
+          score: Math.max(0, Math.min(100, Math.round(Number(o.phishing.score) || 0))),
+          reasons: o.phishing.reasons
+            .map((r) => truncateCodePoints(String(r).trim(), 200))
+            .filter(Boolean)
+            .slice(0, 5),
+        }
+      : null,
     model,
   };
 }
@@ -429,10 +459,11 @@ function mapAnthropicError(err: unknown): never {
   throw err;
 }
 
-async function classifyWithAnthropic(c: AiConfig, content: string, purpose: AiPurpose, labels: PromptLabel[]): Promise<InsightOutput> {
-  // 有标签时输出多一个 labels 字段，取值限定为现有标签的编号
+async function classifyWithAnthropic(c: AiConfig, content: string, purpose: AiPurpose, labels: PromptLabel[], phishing: boolean): Promise<InsightOutput> {
+  // 有标签时输出多一个 labels 字段，取值限定为现有标签的编号；要判断钓鱼时再多一个 phishing 字段
   const keys = labels.map((l) => labelKey(l.id));
-  const schema = keys.length ? InsightSchema.extend({ labels: z.array(z.enum(keys as [string, ...string[]])) }) : InsightSchema;
+  const withLabels = keys.length ? InsightSchema.extend({ labels: z.array(z.enum(keys as [string, ...string[]])) }) : InsightSchema;
+  const schema = phishing ? withLabels.extend({ phishing: PhishingSchema }) : withLabels;
   return trackAi(c, purpose, async (usage) => {
     const client = anthropicClient(c);
     let res;
@@ -444,6 +475,7 @@ async function classifyWithAnthropic(c: AiConfig, content: string, purpose: AiPu
         system: [
           { type: 'text', text: classifySystem(), cache_control: { type: 'ephemeral' } },
           ...(labels.length ? [{ type: 'text' as const, text: labelsSystem(labels), cache_control: { type: 'ephemeral' as const } }] : []),
+          ...(phishing ? [{ type: 'text' as const, text: prompt('security.classify'), cache_control: { type: 'ephemeral' as const } }] : []),
         ],
         messages: [{ role: 'user', content }],
         output_config: { effort: c.effort, format: betaZodOutputFormat(schema) },
@@ -533,6 +565,7 @@ const JSON_SHAPE = `只输出一个 JSON 对象，不要其他文字，字段如
  "payment_status": "due|paid|refund|informational|unknown", "amount_due": null,
  "tracking_numbers": [], "action_items": []}`;
 const JSON_LABELS = `\n另外加一个字段 "labels": []（标签编号数组，没有符合的就是空数组）。`;
+const JSON_PHISHING = `\n另外加一个字段 "phishing": {"verdict": "safe|suspicious|dangerous", "score": 0, "reasons": []}。`;
 
 const LenientInsight = InsightSchema.extend({
   summary: z.string().catch(''),
@@ -545,10 +578,16 @@ const LenientInsight = InsightSchema.extend({
   tracking_numbers: z.array(z.coerce.string()).catch([]),
   action_items: z.array(z.string()).catch([]),
   labels: z.array(z.coerce.string()).catch([]),
+  phishing: PhishingSchema.extend({ score: z.coerce.number().catch(0), reasons: z.array(z.coerce.string()).catch([]) }).nullable().catch(null),
 });
 
-async function classifyWithOpenAI(c: AiConfig, content: string, purpose: AiPurpose, labels: PromptLabel[]): Promise<InsightOutput> {
-  const system = labels.length ? `${classifySystem()}\n\n${labelsSystem(labels)}\n\n${JSON_SHAPE}${JSON_LABELS}` : `${classifySystem()}\n\n${JSON_SHAPE}`;
+async function classifyWithOpenAI(c: AiConfig, content: string, purpose: AiPurpose, labels: PromptLabel[], phishing: boolean): Promise<InsightOutput> {
+  const system = [
+    classifySystem(),
+    ...(labels.length ? [labelsSystem(labels)] : []),
+    ...(phishing ? [prompt('security.classify')] : []),
+    `${JSON_SHAPE}${labels.length ? JSON_LABELS : ''}${phishing ? JSON_PHISHING : ''}`,
+  ].join('\n\n');
   const raw = await openaiText(c, system, content, true, purpose);
   const json = raw.replace(/^```(?:json)?\s*|\s*```$/g, '');
   let data: unknown;
@@ -562,13 +601,24 @@ async function classifyWithOpenAI(c: AiConfig, content: string, purpose: AiPurpo
   return parsed.data;
 }
 
-/** 分析一封邮件：分类、摘要、抽取信息，并从用户的标签里挑出符合的（labelIds） */
-export async function classifyMessage(m: Message, config?: AiConfig, labels: PromptLabel[] = []): Promise<{ insight: Insight; labelIds: number[] }> {
+/**
+ * 分析一封邮件：分类、摘要、抽取信息，并从用户的标签里挑出符合的（labelIds）。
+ * securityFacts：安全检测选了 AI 时传入（认证结果、真实链接域名等），模型同时给出钓鱼判断
+ */
+export async function classifyMessage(
+  m: Message,
+  config?: AiConfig,
+  labels: PromptLabel[] = [],
+  opts: { securityFacts?: string | null } = {},
+): Promise<{ insight: Insight; labelIds: number[] }> {
   const c = config ?? (await getAiConfig());
   const account = await db.query.accounts.findFirst({ where: eq(accounts.id, m.accountId) });
-  const content = describeEmail(m, account?.email ?? '');
+  const facts = opts.securityFacts ?? null;
+  const content = describeEmail(m, account?.email ?? '', facts);
   const out =
-    c.provider === 'anthropic' ? await classifyWithAnthropic(c, content, 'classify', labels) : await classifyWithOpenAI(c, content, 'classify', labels);
+    c.provider === 'anthropic'
+      ? await classifyWithAnthropic(c, content, 'classify', labels, !!facts)
+      : await classifyWithOpenAI(c, content, 'classify', labels, !!facts);
   return { insight: toInsight(out, c.model), labelIds: labelIdsOf(out, labels) };
 }
 
@@ -630,7 +680,7 @@ export async function testAiConfig(c: AiConfig) {
   } as unknown as Message;
   const started = Date.now();
   const content = describeEmail(sample, 'me@example.com');
-  const out = c.provider === 'anthropic' ? await classifyWithAnthropic(c, content, 'test', []) : await classifyWithOpenAI(c, content, 'test', []);
+  const out = c.provider === 'anthropic' ? await classifyWithAnthropic(c, content, 'test', [], false) : await classifyWithOpenAI(c, content, 'test', [], false);
   return { ms: Date.now() - started, insight: toInsight(out, c.model) };
 }
 
