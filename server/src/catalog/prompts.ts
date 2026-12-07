@@ -43,6 +43,8 @@ export const BUILTIN_PROMPTS: BuiltinPrompt[] = [
 - verification_codes：邮件中需要用户手动输入的验证码 / 动态码原文（通常 4~8 位），链接里的 token 不算，没有则空数组
 - amounts：明确出现的金额，value 为数字，currency 用 ISO 代码（CNY、USD 等），label 说明是什么钱（如"应还款"、"订单金额"）
 - due_date：截止 / 到期 / 还款日期，格式 YYYY-MM-DD，没有则 null
+- payment_status：due 仅指邮件明确要求收件人支付尚未支付的款项（包括税款、账单）；paid 表示已支付、收据或已发出的收银小票；refund 表示退款；informational 表示交易通知、自动扣款预告或不需付款的信息；不明确则 unknown。不要把出现的金额当成欠款。不是财务邮件也填 informational。
+- amount_due：只有 payment_status 为 due 且明确给出尚需支付的金额和币种时，返回 {value: 数字, currency: ISO 币种代码}，否则 null。不要从已支付金额推断。
 - tracking_numbers：快递单号
 - action_items：用户需要做的具体事项，最多 3 条，没有则空数组
 - summary、amounts 的 label、action_items 用简体中文写`,
@@ -61,6 +63,8 @@ Fields:
 - verification_codes: codes the user has to type in, verbatim (usually 4 to 8 characters); tokens inside links do not count; empty array if none
 - amounts: amounts stated explicitly; value is a number, currency is an ISO code (CNY, USD, etc.), label says what the money is (e.g. "amount due", "order total")
 - due_date: deadline, expiry or payment due date as YYYY-MM-DD, or null
+- payment_status: due only when the email explicitly requests an outstanding payment from the recipient (including tax demands and unpaid invoices); paid for receipts, issued cash-register receipts, or confirmed payments; refund for refunds; informational for transaction notices, automatic debit notices requiring no action, or non-financial mail; unknown when unclear. A monetary amount alone is not evidence of debt. A receipt issued to a customer is not a bill the recipient must pay.
+- amount_due: only for due mail with an explicit positive outstanding amount and ISO currency, return {value: number, currency: ISO code}; otherwise null. Never infer an outstanding amount from a paid amount.
 - tracking_numbers: parcel tracking numbers
 - action_items: concrete things the user needs to do, at most 3, empty array if none
 - Write summary, amounts[].label and action_items in English`,

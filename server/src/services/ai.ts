@@ -294,6 +294,8 @@ const InsightSchema = z.object({
   priority: z.enum(['high', 'normal', 'low']),
   summary: z.string(),
   needs_reply: z.boolean(),
+  payment_status: z.enum(['due', 'paid', 'refund', 'informational', 'unknown']),
+  amount_due: z.object({ value: z.number(), currency: z.string() }).nullable(),
   verification_codes: z.array(z.string()),
   amounts: z.array(z.object({ value: z.number(), currency: z.string(), label: z.string() })),
   due_date: z.string().nullable(),
@@ -363,6 +365,8 @@ function toInsight(o: InsightOutput, model: string): Insight {
       // 验证码一般是 4~10 位字母数字；更长的多半是链接里的 token，模型偶尔会误提取
       codes: [...new Set(o.verification_codes.map((c) => c.trim()).filter((c) => /^[A-Za-z0-9-]{4,10}$/.test(c)))],
       amounts: o.amounts,
+      paymentStatus: o.payment_status,
+      amountDue: o.payment_status === 'due' && o.amount_due && Number.isFinite(o.amount_due.value) && o.amount_due.value > 0 && /^[A-Z]{3}$/.test(o.amount_due.currency) ? o.amount_due : null,
       dueDate: o.due_date && /^\d{4}-\d{2}-\d{2}$/.test(o.due_date) ? o.due_date : null,
       trackingNumbers: o.tracking_numbers,
       actionItems: o.action_items.slice(0, 5),
@@ -526,12 +530,15 @@ function openaiText(c: AiConfig, system: string, user: string, json: boolean, pu
 const JSON_SHAPE = `只输出一个 JSON 对象，不要其他文字，字段如下：
 {"category": "${CATEGORIES.join('|')}", "priority": "high|normal|low", "summary": "...", "needs_reply": false,
  "verification_codes": [], "amounts": [{"value": 0, "currency": "CNY", "label": "..."}], "due_date": null,
+ "payment_status": "due|paid|refund|informational|unknown", "amount_due": null,
  "tracking_numbers": [], "action_items": []}`;
 const JSON_LABELS = `\n另外加一个字段 "labels": []（标签编号数组，没有符合的就是空数组）。`;
 
 const LenientInsight = InsightSchema.extend({
   summary: z.string().catch(''),
   needs_reply: z.boolean().catch(false),
+  payment_status: InsightSchema.shape.payment_status.catch('unknown'),
+  amount_due: InsightSchema.shape.amount_due.catch(null),
   verification_codes: z.array(z.coerce.string()).catch([]),
   amounts: z.array(z.object({ value: z.coerce.number(), currency: z.string().catch('CNY'), label: z.string().catch('') })).catch([]),
   due_date: z.string().nullable().catch(null),

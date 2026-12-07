@@ -11,6 +11,7 @@ import { translationsFor } from './translate.js';
 import { labelsForMessages, labelsForThreads } from './labels.js';
 import { L } from '../i18n/index.js';
 import { completeMessage } from './message-source.js';
+import { hasReplySql } from './reply-state.js';
 
 /** 访问范围：API Key 可以限定只能看某些账户，null 表示全部 */
 export type Scope = { accountIds: number[] | null };
@@ -87,7 +88,11 @@ function buildFilters(opts: ListOptions): SQL[] {
   }
   if (q.isUnread !== undefined) conds.push(eq(messages.seen, !q.isUnread));
   if (q.isStarred !== undefined) conds.push(eq(messages.flagged, q.isStarred));
-  if (q.isAnswered !== undefined) conds.push(eq(messages.answered, q.isAnswered));
+  if (q.isAnswered !== undefined) {
+    if (q.needsReply === true && !q.isAnswered) {
+      conds.push(sql`NOT ${hasReplySql({ id: sql`${messages.id}`, accountId: sql`${messages.accountId}`, threadId: sql`${messages.threadId}`, messageId: sql`${messages.messageId}`, date: sql`${messages.date}`, answered: sql`${messages.answered}` })}`);
+    } else conds.push(eq(messages.answered, q.isAnswered));
+  }
   if (q.hasAttachment !== undefined) conds.push(eq(messages.hasAttachments, q.hasAttachment));
   if (q.category.length) conds.push(inArray(messageInsights.category, q.category));
   if (q.priority.length) conds.push(inArray(messageInsights.priority, q.priority));

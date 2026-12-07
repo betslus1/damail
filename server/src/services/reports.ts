@@ -7,6 +7,7 @@ import { isIgnoredSql } from './contacts.js';
 import { currentLocale, intlLocale, L, t } from '../i18n/index.js';
 import { prompt } from './catalog.js';
 import { appUrl, emitEvent } from './notify.js';
+import { hasReplySql } from './reply-state.js';
 
 /**
  * 日报 / 周报：统计、重要邮件、待回复、账单都直接用 SQL 算出来，AI 只在这些数据上写一段摘要。
@@ -93,16 +94,17 @@ export const rows = async <T extends Row>(q: ReturnType<typeof sql>) => (await d
  * acrossAccounts 时同一封邮件收到多个邮箱也只算一次（Message-ID、发件人、主题都一致），优先取收件箱里、已分析过的那份；
  * 任何一份回复过就算已回复
  */
-export function receivedCte(start: Date, until: Date, opts: { skipIgnored?: boolean; acrossAccounts?: boolean } = {}) {
+export function receivedCte(start: Date, until: Date, opts: { skipIgnored?: boolean; acrossAccounts?: boolean; resolveReplies?: boolean } = {}) {
   // 同一封邮件：Message-ID、发件人、主题都一致，免得伪造的 Message-ID 把别的邮件吞掉
   const sameMail = sql`coalesce(m.message_id, m.id::text), lower(coalesce(m.from_address, '')), m.subject`;
   const key = opts.acrossAccounts ? sameMail : sql`m.account_id, ${sameMail}`;
+  const answered = opts.resolveReplies ? hasReplySql({ id: sql`m.id`, accountId: sql`m.account_id`, threadId: sql`m.thread_id`, messageId: sql`m.message_id`, date: sql`m.date`, answered: sql`m.answered` }) : sql`m.answered`;
   return sql`
     own AS (SELECT lower(email) AS e FROM accounts),
     recv AS (
       SELECT DISTINCT ON (${key})
              m.id, m.account_id, m.thread_id, m.subject, m.from_name, m.from_address, m.date,
-             bool_or(m.answered) OVER (PARTITION BY ${key}) AS answered,
+             bool_or(${answered}) OVER (PARTITION BY ${key}) AS answered,
              (f.special_use = '\\Inbox' OR upper(f.path) = 'INBOX') AS in_inbox
       FROM messages m JOIN folders f ON f.id = m.folder_id
       WHERE m.date >= ${start.toISOString()}::timestamptz AND m.date < ${until.toISOString()}::timestamptz
@@ -147,6 +149,42 @@ const toItem = (r: ItemRow): ReportItem => ({
   date: new Date(r.date).toISOString(),
   accountId: r.account_id,
 });
+
+type BillRow = ItemRow & { amount_due: { value: number; currency: string } | null; due_date: string | null };
+
+function toBill(r: BillRow): ReportData['bills'][number] {
+  const a = r.amount_due;
+  let amount: string | null = null;
+  if (a && Number.isFinite(a.value) && a.value > 0 && /^[A-Z]{3}$/.test(a.currency)) {
+    try {
+      amount = new Intl.NumberFormat(intlLocale(), { style: 'currency', currency: a.currency }).format(a.value);
+    } catch {
+      amount = `${a.currency} ${a.value}`;
+    }
+  }
+  return { ...toItem(r), amount, dueDate: r.due_date };
+}
+
+/** Live inbox payment requests; old unclassified amounts are not debts.
+ * This is a mail triage list, not a payment ledger. Keep overdue requests visible. */
+export async function listPayableBills(): Promise<ReportData['bills']> {
+  const bills = await rows<BillRow>(sql`
+    WITH candidates AS (
+      SELECT DISTINCT ON (coalesce(m.message_id, m.id::text), lower(coalesce(m.from_address, '')), m.subject)
+        m.id, m.account_id, m.thread_id, m.subject, m.from_name, m.from_address, m.date,
+        i.summary, i.extracted->'amountDue' AS amount_due, i.extracted->>'dueDate' AS due_date
+      FROM message_insights i JOIN messages m ON m.id = i.message_id
+      JOIN folders f ON f.id = m.folder_id
+      WHERE i.category = 'finance' AND i.extracted->>'paymentStatus' = 'due'
+        AND (f.special_use = '\\Inbox' OR upper(f.path) = 'INBOX')
+        AND NOT ${isIgnoredSql(sql`m.from_address`)}
+        AND NOT EXISTS (SELECT 1 FROM accounts a WHERE lower(a.email) = lower(m.from_address))
+      ORDER BY coalesce(m.message_id, m.id::text), lower(coalesce(m.from_address, '')), m.subject, m.date DESC, m.id
+    )
+    SELECT * FROM candidates ORDER BY due_date NULLS LAST, date DESC LIMIT 30
+  `);
+  return bills.map(toBill);
+}
 
 export async function collectReportData(start: Date, until: Date, prevStart: Date): Promise<ReportData> {
   // 总数、分类、重要、待回复等按邮件算，同一封收到多个邮箱只算一次；按邮箱的统计里每个邮箱各算各的
@@ -198,16 +236,16 @@ export async function collectReportData(start: Date, until: Date, prevStart: Dat
 
   // 待回复：周期内收到、AI 判断需要回复、还没回复、仍在收件箱
   const needsReply = await rows<ItemRow>(sql`
-    WITH ${recv}
+    WITH ${receivedCte(start, until, { skipIgnored: true, acrossAccounts: true, resolveReplies: true })}
     SELECT recv.*, i.summary FROM recv JOIN message_insights i ON i.message_id = recv.id
     WHERE i.needs_reply AND NOT recv.answered AND recv.in_inbox
     ORDER BY recv.date DESC LIMIT 10`);
 
-  const bills = await rows<ItemRow & { amounts: Array<{ value: number; currency: string; label: string }> | null; due_date: string | null }>(sql`
+  const bills = await rows<BillRow>(sql`
     WITH ${recv}
-    SELECT recv.*, i.summary, i.extracted->'amounts' AS amounts, i.extracted->>'dueDate' AS due_date
+    SELECT recv.*, i.summary, i.extracted->'amountDue' AS amount_due, i.extracted->>'dueDate' AS due_date
     FROM recv JOIN message_insights i ON i.message_id = recv.id
-    WHERE i.category = 'finance' AND (i.extracted->>'dueDate' IS NOT NULL OR jsonb_array_length(coalesce(i.extracted->'amounts', '[]'::jsonb)) > 0)
+    WHERE i.category = 'finance' AND i.extracted->>'paymentStatus' = 'due'
     ORDER BY (i.extracted->>'dueDate') NULLS LAST, recv.date DESC LIMIT 8`);
 
   const [unread] = await rows<{ n: string }>(sql`
@@ -227,14 +265,6 @@ export async function collectReportData(start: Date, until: Date, prevStart: Dat
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     byDay.push({ date: key, received: recvDay.get(key) ?? 0, sent: sentDay.get(key) ?? 0 });
   }
-  const fmtAmount = (a: { value: number; currency: string } | undefined) => {
-    if (!a) return null;
-    try {
-      return new Intl.NumberFormat(intlLocale(), { style: 'currency', currency: a.currency || 'CNY' }).format(a.value);
-    } catch {
-      return `${a.currency} ${a.value}`;
-    }
-  };
 
   return {
     until: until.toISOString(),
@@ -254,7 +284,7 @@ export async function collectReportData(start: Date, until: Date, prevStart: Dat
     topSenders: topSenders.map((r) => ({ address: r.address, name: r.name || r.address, count: Number(r.n) })),
     important: important.map(toItem),
     needsReply: needsReply.map(toItem),
-    bills: bills.map((r) => ({ ...toItem(r), amount: fmtAmount(r.amounts?.[0]), dueDate: r.due_date })),
+    bills: bills.map(toBill),
     drafts: { sent: Number(drafts?.sent ?? 0), failed: Number(drafts?.failed ?? 0), pending: Number(drafts?.pending ?? 0) },
   };
 }

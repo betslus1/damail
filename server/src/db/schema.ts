@@ -354,7 +354,12 @@ export const settings = pgTable('settings', {
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
+export type PaymentStatus = 'due' | 'paid' | 'refund' | 'informational' | 'unknown';
+
 export type Extracted = {
+  /** Optional for insights created before payment classification was introduced. */
+  paymentStatus?: PaymentStatus;
+  amountDue?: { value: number; currency: string } | null;
   codes: string[];
   amounts: Array<{ value: number; currency: string; label?: string }>;
   dueDate: string | null;
