@@ -428,7 +428,7 @@ function RuleEditor({ rule, channels, onSaved }: { rule: Rule | null; channels: 
                             placeholder={t.rules.pickChannel}
                             options={channels.map((c) => ({ value: c.id, label: c.enabled ? c.name : t.rules.channelDisabled(c.name) }))}
                             notFoundContent={
-                              <Button type="link" size="small" onClick={() => navigate('/ai/channels')}>
+                              <Button type="link" size="small" onClick={() => navigate('/notify/channels')}>
                                 {t.rules.addChannelFirst}
                               </Button>
                             }

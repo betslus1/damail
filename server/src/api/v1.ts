@@ -42,7 +42,9 @@ import {
   type View,
 } from '../services/mail.js';
 import { L, pickLocale } from '../i18n/index.js';
-import { addIgnored, listIgnored, removeIgnored } from '../services/contacts.js';
+import { addIgnored, isIgnoredSender, listIgnored, removeIgnored } from '../services/contacts.js';
+import { getAiConfig } from '../services/ai.js';
+import { enqueue } from '../services/jobs.js';
 
 const batchAction = z.object({
   ids: z.array(z.number().int()).min(1).max(1000),
@@ -73,7 +75,7 @@ async function body(c: { req: { json: () => Promise<unknown> } }) {
   return c.req.json().catch(() => ({}));
 }
 
-const VIEWS = new Set<View>(['inbox', 'important', 'sent', 'junk', 'starred', 'unread', 'all']);
+const VIEWS = new Set<View>(['inbox', 'important', 'sent', 'junk', 'starred', 'unread', 'all', 'risky']);
 // 等回复是按会话算的，只给会话列表用
 const THREAD_VIEWS = new Set<View>([...VIEWS, 'waiting']);
 
@@ -177,6 +179,17 @@ export const v1Routes = new Hono<AppEnv>()
     const { force } = z.object({ force: z.boolean().optional() }).parse(await c.req.json().catch(() => ({})));
     const res = await translateMessage(c.var.auth.scope, Number(c.req.param('id')), { force });
     return res ? c.json(res) : c.json({ error: 'not found' }, 404);
+  })
+  // 重新做一次 AI 分析（分类、摘要、抽取，检测方式选了 AI 时含钓鱼判断）：排进任务队列，完成后事件流通知前端刷新
+  .post('/messages/:id/reanalyze', requireScope('organize'), async (c) => {
+    const msg = await getMessage(c.var.auth.scope, Number(c.req.param('id')));
+    if (!msg) return c.json({ error: 'not found' }, 404);
+    if (!(await getAiConfig()).enabled) throw new ActionError(L('AI 没有启用，先在「智能 → 模型」里配置', 'AI is off; set it up under AI → Models first'));
+    if (await isIgnoredSender(msg.from.address)) {
+      throw new ActionError(L('发件人在忽略名单里，不会送给 AI 分析', 'The sender is on the ignore list and is never sent to AI'));
+    }
+    await enqueue('process_message', { messageId: msg.id, analyzeOnly: true, reanalyze: true });
+    return c.json({ queued: true }, 202);
   })
   .get('/messages/:id/raw', async (c) => {
     const raw = await getRaw(c.var.auth.scope, Number(c.req.param('id')));

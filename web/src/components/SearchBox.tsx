@@ -38,7 +38,7 @@ import { SenderAvatar } from './SenderAvatar';
 const QUICK = ['is:unread', 'is:starred', 'has:attachment', 'is:needs-reply', 'after:today', 'after:7d', 'after:30d'];
 const SPECIAL_FOLDERS = ['inbox', 'sent', 'drafts', 'archive', 'junk', 'trash'] as const;
 const DATE_VALUES = ['today', 'yesterday', '7d', '30d', '3m', '1y'];
-const IS_VALUES = ['unread', 'read', 'starred', 'answered', 'needs-reply'];
+const IS_VALUES = ['unread', 'read', 'starred', 'answered', 'needs-reply', 'risky', 'dangerous', 'suspicious'];
 const HAS_VALUES = ['attachment', 'code'];
 /** 联系人、文件夹、标签这类可能很多的值最多列几个（分类等固定的值全部列出） */
 const MAX_PER_GROUP = 8;
