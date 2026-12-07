@@ -9,6 +9,7 @@ import { ActionError } from './actions.js';
 import { restoreMessageContent } from './ingest.js';
 import { accountCredentials } from './oauth.js';
 import { proxyUrlById } from './proxy.js';
+import { ensureSecurity } from './security.js';
 
 const pending = new Map<number, Promise<Message>>();
 
@@ -30,7 +31,14 @@ async function restore(message: Message): Promise<Message> {
   if (!current.truncated) return current;
   const source = await fetchSource(current);
   if (source.length < current.size) throw new ActionError(L('原始邮件下载不完整，请稍后重试', 'The original message download is incomplete; retry later'), 502);
-  return restoreMessageContent(current, source);
+  const restored = await restoreMessageContent(current, source);
+  // 预览阶段的安全检测可能漏掉末尾链接或附件，补齐完整正文后按新内容重算
+  try {
+    await ensureSecurity(restored);
+  } catch (err) {
+    console.warn(`[security] 邮件 ${restored.id} 补齐正文后重算安全检测失败`, (err as Error).message);
+  }
+  return restored;
 }
 
 async function fetchSource(message: Message): Promise<Buffer> {

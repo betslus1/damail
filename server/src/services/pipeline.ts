@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { and, arrayOverlaps, desc, eq, inArray, isNull, not, sql } from 'drizzle-orm';
 import type { AuthContext } from '../auth/index.js';
 import { db } from '../db/index.js';
@@ -25,16 +26,20 @@ import { DeferredError, enqueue, registerJob, RetryableError } from './jobs.js';
 import { appUrl, notifyChannel, type EventName, type Notice } from './notify.js';
 import { listRules, ruleMatches } from './rules.js';
 import { allLabelIds, applyAiLabels, messageLabelIds, promptLabels } from './labels.js';
+import { aiSecurityFacts, ensureSecurity, getSecuritySettings, guardInsight, resolveFor, SAFE_REPORT } from './security.js';
+import { autoJunkReason } from '../lib/auto-junk.js';
+import type { ResolvedSecurity, SecurityReport, SecurityVerdict } from '../lib/phishing.js';
 
 const ALL = { accountIds: null };
 
 /** mailbox 是收到这封邮件的邮箱地址：接了多个邮箱时，靠它分辨是哪个邮箱收到的 */
-function messageNotice(m: Message, insight: MessageInsight | null, event: EventName, mailbox: string | undefined): Notice {
+function messageNotice(m: Message, insight: MessageInsight | null, event: EventName, mailbox: string | undefined, security?: SecurityVerdict): Notice {
   const from = m.fromName || m.fromAddress || L('未知发件人', 'Unknown sender', "Неизвестный отправитель");
   const code = insight?.extracted.codes[0];
   const lines = [insight?.summary || m.snippet];
   if (mailbox) lines.unshift(L(`收件邮箱：${mailbox}`, `Mailbox: ${mailbox}`, `Почтовый ящик: ${mailbox}`));
   if (code) lines.unshift(L(`验证码：${code}`, `Code: ${code}`, `Код: ${code}`));
+  if (security && security !== 'safe') lines.unshift(L('⚠️ 疑似钓鱼邮件，不要点击其中的链接', '⚠️ Suspected phishing — do not click its links', '⚠️ Возможный фишинг — не переходите по ссылкам'));
   if (insight?.extracted.dueDate) lines.push(L(`截止：${insight.extracted.dueDate}`, `Due: ${insight.extracted.dueDate}`, `Срок: ${insight.extracted.dueDate}`));
   return {
     event,
@@ -96,7 +101,7 @@ async function copiesOf(m: Message): Promise<number[]> {
   return rows.map((r) => r.id);
 }
 
-/** 副本已有的分析结果（取最新的一份）和它上面 AI 打的标签 */
+/** 副本已有的分析结果（取最新的一份）和它上面 AI 打的标签；AI 钓鱼判断按单封邮件算，不跨副本复用 */
 async function copiedInsight(copies: number[]) {
   if (!copies.length) return null;
   const [src] = await db.select().from(messageInsights).where(inArray(messageInsights.messageId, copies)).orderBy(desc(messageInsights.createdAt)).limit(1);
@@ -105,8 +110,8 @@ async function copiedInsight(copies: number[]) {
     .select({ labelId: messageLabels.labelId })
     .from(messageLabels)
     .where(and(eq(messageLabels.messageId, src.messageId), eq(messageLabels.source, 'ai'), eq(messageLabels.removed, false)));
-  const { messageId, createdAt: _, ...insight } = src;
-  return { from: messageId, insight, labelIds: labels.map((l) => l.labelId) };
+  const { messageId, createdAt: _, phishing: __, ...insight } = src;
+  return { from: messageId, insight: { ...insight, phishing: null }, labelIds: labels.map((l) => l.labelId) };
 }
 
 /** 已经为某个副本推送过的渠道：一个渠道对同一封邮件只推送一次 */
@@ -153,7 +158,14 @@ async function serialized<T>(key: string | null, fn: () => Promise<T>): Promise<
 }
 
 /** 规则动作：先执行不改变位置的动作，最后再移动，避免邮件被移走后后续动作找不到它 */
-async function runActions(rule: Rule, m: Message, insight: MessageInsight | null, notified: Set<number>, mailbox: string | undefined) {
+async function runActions(
+  rule: Rule,
+  m: Message,
+  insight: MessageInsight | null,
+  notified: Set<number>,
+  mailbox: string | undefined,
+  security?: SecurityVerdict,
+) {
   const done: string[] = [];
   const auth: AuthContext = { kind: 'session', userId: 0, scopes: [], scope: ALL, actor: `rule:${rule.id}` };
   const ordered = [...rule.actions].sort(
@@ -171,7 +183,7 @@ async function runActions(rule: Rule, m: Message, insight: MessageInsight | null
         case 'notify':
           if (a.channelId && !notified.has(a.channelId)) {
             notified.add(a.channelId);
-            const notice = messageNotice(m, insight, 'message.received', mailbox);
+            const notice = messageNotice(m, insight, 'message.received', mailbox, security);
             await notifyChannel(a.channelId, { ...notice, event: 'rule.matched', data: { ...notice.data, rule: { id: rule.id, name: rule.name } } });
           }
           break;
@@ -217,11 +229,75 @@ registerJob(
   3,
 );
 
+/** Stable identity across an IMAP move that changes the local message ID. */
+function quarantineIdentity(m: Message) {
+  return createHash('sha256').update(JSON.stringify([m.accountId, m.messageId, m.fromAddress, m.subject, m.date.toISOString()])).digest('hex');
+}
+
+async function previouslyQuarantined(identity: string) {
+  return Boolean(await db.query.jobs.findFirst({
+    columns: { id: true },
+    where: and(eq(jobs.type, 'process_message'), eq(jobs.status, 'done'),
+      sql`${jobs.result}->'autoJunk'->>'identity' = ${identity}`,
+      sql`coalesce((${jobs.result}->'autoJunk'->>'moved')::int, 0) > 0`),
+  }));
+}
+
+async function quarantineIncoming(m: Message, reason: 'dangerous' | 'spam', identity: string, result: Record<string, unknown>) {
+  try {
+    // Re-check the current location. Do not move mail the user has just filed elsewhere.
+    const current = await db.query.messages.findFirst({ where: eq(messages.id, m.id), columns: { folderId: true } });
+    if (!current || current.folderId !== m.folderId) {
+      result.autoJunkSkipped = 'location changed';
+      return;
+    }
+    const moved = await moveMessages(ALL, [m.id], 'junk');
+    result.autoJunk = { reason, identity, ...moved };
+    audit('system', 'security.auto_junk', { accountId: m.accountId, target: `message:${m.id}`, detail: { reason, moved: moved.moved } });
+  } catch (err) {
+    result.autoJunkError = (err as Error).message;
+    audit('system', 'security.auto_junk', { accountId: m.accountId, target: `message:${m.id}`, detail: { reason, error: result.autoJunkError } });
+    console.warn(`[security] Auto-junk failed for message ${m.id}`, (err as Error).message);
+  }
+}
+
 async function processMessage(m: Message, payload: Record<string, unknown>, lastAttempt: boolean) {
   const result: Record<string, unknown> = {};
   const copies = await copiesOf(m);
 
-  // 1. AI 分析
+  // 0. 钓鱼与安全规则检测（先于 AI 分析）。任何安全检测异常只记日志并按安全兜底，不阻断 AI 分析、规则与通知
+  let ruleSecurity: SecurityReport = SAFE_REPORT;
+  try {
+    ruleSecurity = await ensureSecurity(m);
+  } catch (err) {
+    console.warn(`[security] 邮件 ${m.id} 流水线安全检测失败，按安全处理`, (err as Error).message);
+  }
+
+  // Only fresh sync events opt into quarantine. Backfill, reanalysis and old queued
+  // tasks never move mail. A restored message is not automatically quarantined again.
+  let quarantineSettings: Awaited<ReturnType<typeof getSecuritySettings>> | null = null;
+  let quarantineId: string | null = null;
+  if (payload.autoJunkEligible === true && !payload.analyzeOnly && !payload.reanalyze) {
+    const folder = await db.query.folders.findFirst({ where: eq(folders.id, m.folderId) });
+    if (folder && (folder.specialUse === '\\Inbox' || folder.path.toUpperCase() === 'INBOX')) {
+      const settings = await getSecuritySettings();
+      if (settings.autoJunkDangerous || settings.autoJunkSpam) {
+        quarantineSettings = settings;
+        quarantineId = quarantineIdentity(m);
+        if (await previouslyQuarantined(quarantineId)) return { ...result, autoJunkSkipped: 'previously quarantined; preserve restored mail' };
+        // A dangerous local verdict is sufficient in rules/hybrid modes. Do not
+        // send such mail to AI or wait for an AI queue before quarantining it.
+        if (settings.mode !== 'ai' && autoJunkReason(settings, ruleSecurity.verdict, ruleSecurity.verdict) === 'dangerous') {
+          result.security = 'dangerous';
+          result.securitySource = 'rules';
+          await quarantineIncoming(m, 'dangerous', quarantineId, result);
+          return result;
+        }
+      }
+    }
+  }
+
+  // 1. AI 分析（入库保留原始摘要，读取、规则和通知时按当前安全等级实时降级，避免误报后不可恢复）
   let insight = (await db.query.messageInsights.findFirst({ where: eq(messageInsights.messageId, m.id) })) ?? null;
   const ai = await getAiConfig();
   // 自动分析看开关和范围；补做（analyzeOnly）和重新分析是手动发起的，只要求 AI 启用
@@ -240,22 +316,28 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
     bus.publish({ type: 'messages.updated', accountId: m.accountId, folderId: m.folderId });
   } else if ((!insight || payload.reanalyze) && aiApplies) {
     try {
-      const out = await classifyMessage(m, ai, await promptLabels());
+      let facts: string | null = null;
+      try {
+        facts = await aiSecurityFacts(m);
+      } catch (err) {
+        console.warn(`[security] 邮件 ${m.id} 获取 AI 安全事实失败`, (err as Error).message);
+      }
+      const out = await classifyMessage(m, ai, await promptLabels(), { securityFacts: facts });
       insight = await saveInsight(m.id, out.insight);
       await applyAiLabels(m.id, out.labelIds);
       result.category = insight.category;
       if (out.labelIds.length) result.labels = out.labelIds;
       bus.publish({ type: 'messages.updated', accountId: m.accountId, folderId: m.folderId });
-      // 重新分析时，已有分析结果的副本一起更新，免得各邮箱看到的不一样
+      // 重新分析时，已有分析结果的副本一起更新（保留各自独立的 phishing 判断），免得各邮箱看到的不一样
       if (payload.reanalyze && copies.length) {
-        const { messageId: _, createdAt: __, ...fresh } = insight;
+        const { messageId: _, createdAt: __, phishing: ___, ...fresh } = insight;
         const synced = await db
-          .select({ id: messages.id, accountId: messages.accountId, folderId: messages.folderId })
+          .select({ id: messages.id, accountId: messages.accountId, folderId: messages.folderId, phishing: messageInsights.phishing })
           .from(messages)
           .innerJoin(messageInsights, eq(messageInsights.messageId, messages.id))
           .where(inArray(messages.id, copies));
         for (const c of synced) {
-          await saveInsight(c.id, fresh);
+          await saveInsight(c.id, { ...fresh, phishing: c.phishing });
           await applyAiLabels(c.id, out.labelIds);
           bus.publish({ type: 'messages.updated', accountId: c.accountId, folderId: c.folderId });
         }
@@ -268,10 +350,28 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
       result.aiError = (err as Error).message;
     }
   }
+  let security: ResolvedSecurity = { ...SAFE_REPORT, source: 'rules' };
+  try {
+    security = await resolveFor(ruleSecurity, insight?.phishing);
+  } catch (err) {
+    console.warn(`[security] 邮件 ${m.id} 合并安全等级失败，按安全处理`, (err as Error).message);
+  }
+  if (security.verdict !== 'safe') result.security = security.verdict;
+  if (security.verdict !== 'safe' || security.source !== 'rules') result.securitySource = security.source;
+  if (insight) insight = guardInsight(insight, security.verdict);
   if (payload.analyzeOnly) return result;
 
   // 垃圾邮件里的新邮件只为了不漏掉验证码：不执行规则，也只推送验证码，免得垃圾邮件触发动作、刷屏
   const junk = await inJunk(m.folderId);
+
+  // AI-assisted phishing and spam decisions are considered after analysis.
+  if (!junk && quarantineSettings && quarantineId) {
+    const reason = autoJunkReason(quarantineSettings, ruleSecurity.verdict, security.verdict, insight?.category);
+    if (reason) {
+      await quarantineIncoming(m, reason, quarantineId, result);
+      return result;
+    }
+  }
 
   // 2. 规则：移动、标记这些动作每个邮箱的副本各自执行；推送按渠道去重，同一封邮件只推一次
   const notified = new Set<number>(await notifiedForCopies(copies));
@@ -285,7 +385,7 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
   const mailbox = acc?.email;
   for (const rule of junk ? [] : (await listRules()).filter((r) => r.enabled)) {
     if (!ruleMatches(rule, { message: m, insight, labelIds, knownLabels })) continue;
-    const actions = await runActions(rule, m, insight, notified, mailbox);
+    const actions = await runActions(rule, m, insight, notified, mailbox, security.verdict);
     matched.push(`${rule.name}: ${actions.join(', ')}`);
     await db
       .update(rules)
@@ -296,10 +396,11 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
   }
   if (matched.length) result.rules = matched;
 
-  // 3. 订阅了事件的渠道：每个渠道只推送一次，取最具体的事件
+  // 3. 订阅了事件的渠道：每个渠道只推送一次，取最具体的事件；危险邮件不推送重要提醒和验证码
+  const dangerous = security.verdict === 'dangerous';
   const events: EventName[] = junk ? [] : ['message.received'];
-  if (!junk && insight?.priority === 'high') events.unshift('message.important');
-  if (insight?.extracted.codes.length) events.unshift('message.verification');
+  if (!junk && !dangerous && insight?.priority === 'high') events.unshift('message.important');
+  if (!dangerous && insight?.extracted.codes.length) events.unshift('message.verification');
   const subscribed = events.length
     ? await db
         .select({ id: channels.id, events: channels.events })
@@ -310,7 +411,7 @@ async function processMessage(m: Message, payload: Record<string, unknown>, last
     if (notified.has(ch.id)) continue;
     const event = events.find((e) => ch.events.includes(e))!;
     notified.add(ch.id);
-    await notifyChannel(ch.id, messageNotice(m, insight, event, mailbox));
+    await notifyChannel(ch.id, messageNotice(m, insight, event, mailbox, security.verdict));
   }
   const sent = [...notified].filter((id) => !already.has(id));
   if (sent.length) {
@@ -331,7 +432,7 @@ async function inJunk(folderId: number) {
 /** 同步到新邮件时调用：只处理收件箱和垃圾邮件里的、近期的邮件（首次回溯和移回收件箱的旧邮件不触发） */
 export async function onNewMessage(messageId: number, date: Date) {
   if (Date.now() - date.getTime() > 3 * 86400_000) return;
-  await enqueue('process_message', { messageId });
+  await enqueue('process_message', { messageId, autoJunkEligible: true });
 }
 
 /** 对最近的收件箱邮件补做 AI 分析（不执行规则、不推送） */

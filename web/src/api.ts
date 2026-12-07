@@ -85,6 +85,8 @@ export type ThreadSummary = {
   hasAttachments: boolean;
   accountIds: number[];
   insight: InsightBrief | null;
+  /** 最新一封的安全检测结果；safe 和还没检测过的不带 */
+  risk?: 'suspicious' | 'dangerous';
   // 会话里各封邮件的标签合在一起
   labels: LabelBrief[];
   // 只在「等回复」视图里有
@@ -167,6 +169,83 @@ export type Insight = {
   createdAt: string;
 };
 
+export type SecurityVerdict = 'safe' | 'suspicious' | 'dangerous';
+export type SecuritySignalCode =
+  | 'brand_name'
+  | 'brand_subject'
+  | 'display_address'
+  | 'sender_lookalike'
+  | 'auth_dmarc_fail'
+  | 'auth_fail'
+  | 'reply_to_freemail'
+  | 'link_hosted'
+  | 'link_lookalike'
+  | 'link_ip'
+  | 'link_userinfo'
+  | 'link_punycode'
+  | 'link_mismatch'
+  | 'link_shortener'
+  | 'attachment_executable'
+  | 'attachment_double_ext'
+  | 'attachment_html'
+  | 'attachment_macro'
+  | 'urgency'
+  | 'first_contact';
+export type SecurityThresholds = { suspicious: number; dangerous: number };
+export type SecurityMode = 'rules' | 'ai' | 'hybrid';
+export type SecuritySource = SecurityMode;
+/** 管理员自定义的冒充检测品牌 */
+export type CustomBrand = {
+  key: string;
+  label: string;
+  names: string[];
+  domains: string[];
+  tokens: string[];
+};
+/** 管理员对内置钓鱼检测规则包的覆盖 */
+export type SecuritySettings = {
+  mode: SecurityMode;
+  autoJunkDangerous: boolean;
+  autoJunkSpam: boolean;
+  thresholds: SecurityThresholds | null;
+  weights: Partial<Record<SecuritySignalCode, number>>;
+  trustedSenders: string[];
+  customBrands: CustomBrand[];
+  disabledBrands: string[];
+  brandDomains: Record<string, string[]>;
+};
+/** 规则包里常被冒充的品牌：官方域名（含子域名）之外的冒充会计分 */
+export type SecurityBrand = { key: string; label: string; domains: string[] };
+export type SecuritySettingsResponse = {
+  settings: SecuritySettings;
+  defaults: {
+    version: string;
+    thresholds: SecurityThresholds;
+    weights: Record<SecuritySignalCode, number>;
+    credentialWeights: Partial<Record<SecuritySignalCode, number>>;
+    weakSignals: SecuritySignalCode[];
+    signals: SecuritySignalCode[];
+    brands: SecurityBrand[];
+  };
+  /** AI 判断依赖邮件分析：模型是否可用、新邮件是否自动分析 */
+  ai: { ready: boolean; analysisEnabled: boolean };
+};
+/** ai_reason：AI 给出的一条理由（params.reason） */
+export type SecuritySignal = { code: SecuritySignalCode | 'ai_reason'; weight: number; params?: Record<string, string> };
+export type SecurityLinkFlag = 'hosted' | 'lookalike' | 'ip' | 'userinfo' | 'punycode' | 'mismatch' | 'shortener';
+/** href 为原始链接（最多 1000 字符）；经跳转/跟踪拆包且目标不同时，target 为真实目标地址，host 为最终主机 */
+export type SecurityLink = { href: string; target?: string; host: string; text: string; flags: SecurityLinkFlag[] };
+export type SecurityAuth = { spf?: string; dkim?: string; dmarc?: string; domain?: string };
+export type MessageSecurity = {
+  verdict: SecurityVerdict;
+  score: number;
+  signals: SecuritySignal[];
+  links: SecurityLink[];
+  auth: SecurityAuth | null;
+  /** 结果来自哪里：rules 规则（含 AI 还没判断过时的退回）、ai 只看 AI、hybrid 规则和 AI 合并 */
+  source: SecuritySource;
+};
+
 export type MessageDetail = {
   id: number;
   threadId: string;
@@ -196,6 +275,8 @@ export type MessageDetail = {
   unsubscribe?: UnsubscribeInfo | null;
   // 当前目标语言的译文，没翻译过是 null
   translation?: Translation | null;
+  // 钓鱼与安全检测结果
+  security?: MessageSecurity | null;
 };
 
 // html 是只替换了文字的原邮件 HTML，纯文本邮件为 null
@@ -409,6 +490,10 @@ export type ChannelDelivery = {
   title: string;
   createdAt: string;
   finishedAt: string | null;
+};
+export type NotifyDelivery = ChannelDelivery & {
+  channelId: number | null;
+  channelName: string | null;
 };
 
 export type AiEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';

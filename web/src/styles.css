@@ -2030,6 +2030,56 @@ button.assistant-context:hover {
 .setting-rows > .setting-row:first-child {
   border-top: none;
 }
+
+/* 安全检测 · 检测方式：三张并排的选项卡片，窄屏换行 */
+.security-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.security-modes .gen-kind {
+  align-items: flex-start;
+}
+.security-modes .gen-kind > span:first-child {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* 安全检测 · 信号分数：按分组列出，每行左边信号名、右边默认值和输入框 */
+.signal-group + .signal-group {
+  margin-top: 4px;
+}
+.signal-group-title {
+  padding: 12px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ant-color-text-secondary);
+}
+.signal-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  padding: 8px 0;
+  border-top: 1px solid var(--ant-color-split);
+}
+.signal-group-title + .signal-row {
+  border-top: none;
+}
+.signal-note {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ant-color-text-tertiary);
+}
+.signal-default {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .analysis-privacy {
   padding-inline: 4px;
   font-size: 12px;
@@ -3270,18 +3320,16 @@ a.app-logo:focus-visible {
   background: var(--ant-color-error-bg);
 }
 
-/* 窗口矮时只显示图标（悬停有名称），入口不至于被挤出可视区 */
-@media (max-height: 780px) {
-  .rail-item {
-    width: 40px;
-    padding: 0;
-  }
-  .rail-item .rail-label {
-    display: none;
-  }
-  .rail-item .rail-icon {
-    height: 36px;
-  }
+/* 图标栏放不下带文字的入口时只显示图标（悬停有名称），入口不至于被挤出可视区 */
+.app-rail.rail-compact .rail-item {
+  width: 40px;
+  padding: 0;
+}
+.app-rail.rail-compact .rail-item .rail-label {
+  display: none;
+}
+.app-rail.rail-compact .rail-item .rail-icon {
+  height: 36px;
 }
 /* 图标栏分组之间的细线 */
 .rail-sep {
@@ -3389,11 +3437,6 @@ a.app-logo:focus-visible {
 .app-rail + .app-sider.ant-layout-sider-collapsed + .app-canvas.ant-layout-content,
 .app-rail + .app-sider + .app-canvas.ant-layout-content {
   margin-left: 8px;
-}
-@media (max-height: 780px) {
-  .rail-item {
-    width: 40px;
-  }
 }
 /* 二级菜单面板也是一块悬浮玻璃。面板宽度会做展开收起动画，内容保持固定宽度，
    所以玻璃画在内容层的 ::before 上（上下左各留 8px），收起时整块从右边被裁掉，不会挤压变形 */
@@ -4887,3 +4930,5 @@ a.app-logo:focus-visible {
   .overview-page { padding-inline: 8px; }
   .overview-mobile-metrics { gap: 4px; }
 }
+
+.overview-summary-cutoff { display: block; font-size: 12px; margin-bottom: 8px; overflow-wrap: anywhere; }

@@ -6,6 +6,7 @@ const zh = {
     starred: '星标',
     sent: '已发送',
     junk: '垃圾邮件',
+    risky: '风险邮件',
     waiting: '等回复',
     all: '全部邮件',
   } as Record<string, string>,
@@ -76,12 +77,16 @@ const zh = {
       'after:today': '今天',
       'after:7d': '近 7 天',
       'after:30d': '近 30 天',
+      'is:risky': '有风险',
+      'is:dangerous': '危险邮件',
+      'is:suspicious': '可疑邮件',
     } as Record<string, string>,
     flagDesc: {
       'is:needs-reply': '需要 AI 分析',
       'has:code': '需要 AI 分析',
       'after:7d': '含今天',
       'after:30d': '含今天',
+      'is:risky': '可疑或危险的钓鱼邮件',
     } as Record<string, string>,
     dates: {
       today: '今天',
@@ -130,6 +135,14 @@ const zh = {
         ],
       },
       {
+        title: '安全检测',
+        items: [
+          { insert: '有风险', desc: '可疑或危险' },
+          { insert: '危险邮件' },
+          { insert: '可疑邮件' },
+        ],
+      },
+      {
         title: '其他',
         items: [
           { insert: '""', label: '"精确短语"', desc: '整句匹配' },
@@ -150,6 +163,7 @@ const en: typeof zh = {
     starred: 'Starred',
     sent: 'Sent',
     junk: 'Junk',
+    risky: 'Risky',
     waiting: 'Awaiting reply',
     all: 'All Mail',
   },
@@ -219,12 +233,16 @@ const en: typeof zh = {
       'after:today': 'Today',
       'after:7d': 'Last 7 days',
       'after:30d': 'Last 30 days',
+      'is:risky': 'Risky',
+      'is:dangerous': 'Dangerous',
+      'is:suspicious': 'Suspicious',
     },
     flagDesc: {
       'is:needs-reply': 'Needs AI analysis',
       'has:code': 'Needs AI analysis',
       'after:7d': 'Including today',
       'after:30d': 'Including today',
+      'is:risky': 'Suspicious or dangerous phishing',
     },
     dates: {
       today: 'Today',
@@ -271,6 +289,14 @@ const en: typeof zh = {
         ],
       },
       {
+        title: 'Security checks',
+        items: [
+          { insert: 'is:risky', desc: 'Suspicious or dangerous' },
+          { insert: 'is:dangerous' },
+          { insert: 'is:suspicious' },
+        ],
+      },
+      {
         title: 'More',
         items: [
           { insert: '""', label: '"exact phrase"', desc: 'Match the whole phrase' },
@@ -284,19 +310,20 @@ const en: typeof zh = {
 };
 
 const ru: typeof zh = { ...en,
-  views: { inbox: 'Входящие', important: 'Важное', unread: 'Непрочитанные', starred: 'Избранное', sent: 'Отправленные', junk: 'Спам', waiting: 'Ожидают ответа', all: 'Вся почта' },
+  views: { inbox: 'Входящие', important: 'Важное', unread: 'Непрочитанные', starred: 'Избранное', sent: 'Отправленные', junk: 'Спам', risky: 'Рискованные письма', waiting: 'Ожидают ответа', all: 'Вся почта' },
   mail: 'Почта', account: 'Аккаунт', categoryTitle: (name: string) => `Категория: ${name}`, labelTitle: (name: string) => `Метка: ${name}`, searchTitle: (q: string) => `Поиск: ${q}`, aiSearchTitle: (q: string) => `ИИ-поиск: ${q}`, noAccounts: 'Почтовые аккаунты ещё не подключены', addFirstAccount: 'Добавить первый аккаунт', aiPlaceholder: 'Опишите письмо, например: счёт от AWS за прошлый месяц', searchIn: (title: string) => `Поиск: ${title}…`, searchAll: 'Поиск по всей почте… например from:amazon is:unread category:finance', backToPlain: 'Вернуться к обычному поиску', aiSearchHint: 'Опишите нужное письмо своими словами; ИИ подберёт результаты (каждый поиск вызывает модель)', aiSearch: 'ИИ-поиск', searchSyntax: 'Синтаксис поиска', selectToRead: 'Выберите письмо для чтения',
   search: { ...en.search, quick: 'Быстрые фильтры', recent: 'Недавние запросы', clearRecent: 'Очистить историю', removeRecent: 'Удалить из истории', conditions: 'Условия', contacts: 'Контакты', noContacts: 'Контакты не найдены. Нажмите Enter для поиска по слову', typeToSearchContacts: 'Введите имя или адрес', dateHint: 'Или введите дату, например 2026-10-01', keyword: 'Ключевое слово', exclude: 'Исключить', not: 'Не', clearAll: 'Очистить всё', removeCondition: (label: string) => `Удалить условие: ${label}`,
     keys: { from: 'От', to: 'Кому', subject: 'Тема', account: 'Аккаунт', folder: 'Папка', label: 'Метка', category: 'Категория', priority: 'Приоритет', after: 'С даты', before: 'До даты' },
     keyDesc: { from: 'Имя или адрес', to: 'Имя или адрес', subject: 'Слова в теме', account: 'Подключённые аккаунты', folder: 'Входящие, отправленные…', label: 'Ваши метки', category: 'Категория ИИ', priority: 'Приоритет ИИ', after: 'Включая дату', before: 'До указанного дня' },
-    flags: { 'is:unread': 'Непрочитанные', 'is:read': 'Прочитанные', 'is:starred': 'Избранное', 'is:answered': 'С ответом', 'is:needs-reply': 'Требуют ответа', 'has:attachment': 'С вложением', 'has:code': 'С кодом', 'after:today': 'Сегодня', 'after:7d': 'За 7 дней', 'after:30d': 'За 30 дней' },
-    flagDesc: { 'is:needs-reply': 'Требуется анализ ИИ', 'has:code': 'Требуется анализ ИИ', 'after:7d': 'Включая сегодня', 'after:30d': 'Включая сегодня' },
+    flags: { 'is:unread': 'Непрочитанные', 'is:read': 'Прочитанные', 'is:starred': 'Избранное', 'is:answered': 'С ответом', 'is:needs-reply': 'Требуют ответа', 'has:attachment': 'С вложением', 'has:code': 'С кодом', 'after:today': 'Сегодня', 'after:7d': 'За 7 дней', 'after:30d': 'За 30 дней', 'is:risky': 'Рискованные', 'is:dangerous': 'Опасные', 'is:suspicious': 'Подозрительные' },
+    flagDesc: { 'is:needs-reply': 'Требуется анализ ИИ', 'has:code': 'Требуется анализ ИИ', 'after:7d': 'Включая сегодня', 'after:30d': 'Включая сегодня', 'is:risky': 'Подозрительные или опасные письма' },
     dates: { today: 'Сегодня', yesterday: 'Вчера', d: (n: number) => `За ${n} дн.`, w: (n: number) => `За ${n} нед.`, m: (n: number) => `За ${n} мес.`, y: (n: number) => `За ${n} г.`, earlier: (label: string) => `Ранее: ${label}` },
     keyHint: { move: 'Выбрать', tab: 'Дополнить', enter: 'Поиск', esc: 'Закрыть', slash: 'Перейти к поиску' },
     help: [
       { title: 'Люди и папки', items: [{ insert: 'from:', desc: 'Имя или адрес' }, { insert: 'to:', desc: 'Имя или адрес' }, { insert: 'subject:', desc: 'Слова в теме' }, { insert: 'account:', desc: 'Подключённые аккаунты' }, { insert: 'folder:', desc: 'inbox, sent…' }, { insert: 'label:', desc: 'Ваши метки' }] },
       { title: 'Статус и время', items: [{ insert: 'is:unread' }, { insert: 'is:starred' }, { insert: 'is:answered' }, { insert: 'has:attachment' }, { insert: 'after:today' }, { insert: 'after:7d', desc: 'Включая сегодня' }, { insert: 'after:', desc: '2026-10-01 или 3m' }, { insert: 'before:', desc: 'Не включая этот день' }] },
       { title: 'Анализ ИИ', items: [{ insert: 'category:', desc: 'finance, work…' }, { insert: 'priority:', desc: 'high, normal, low' }, { insert: 'is:needs-reply' }, { insert: 'has:code' }] },
+      { title: 'Безопасность', items: [{ insert: 'is:risky', desc: 'Подозрительные или опасные' }, { insert: 'is:dangerous' }, { insert: 'is:suspicious' }] },
       { title: 'Дополнительно', items: [{ insert: '""', label: '"точная фраза"', desc: 'Совпадение всей фразы' }, { insert: '-', label: '-слово', desc: 'Исключить слово' }] },
     ], alt: 'Для фильтров используйте английские операторы, например from: category:finance is:unread', quoteTip: 'Заключите слово в кавычки для буквального поиска',
   },

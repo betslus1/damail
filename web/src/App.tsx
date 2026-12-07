@@ -21,6 +21,10 @@ import { AppearancePage } from './pages/settings/AppearancePage';
 import { LanguagePage } from './pages/settings/LanguagePage';
 import { OAuthAppsPage } from './pages/settings/OAuthAppsPage';
 import { ProxiesPage } from './pages/settings/ProxiesPage';
+import { SecurityBrandsPage } from './pages/ai/security/BrandsPage';
+import { SecurityModePage } from './pages/ai/security/ModePage';
+import { SecurityRulesPage } from './pages/ai/security/RulesPage';
+import { SecurityTrustedPage } from './pages/ai/security/TrustedPage';
 import { ApiKeysPage } from './pages/settings/ApiKeysPage';
 import { McpConnectPage } from './pages/settings/McpConnectPage';
 import { McpAuthorizationsPage, McpOAuthSettingsPage } from './pages/settings/McpOAuthPages';
@@ -31,6 +35,7 @@ import { AnalysisPage } from './pages/ai/AnalysisPage';
 import { LabelsPage } from './pages/ai/LabelsPage';
 import { PromptsPage } from './pages/ai/PromptsPage';
 import { ChannelsPage } from './pages/ai/ChannelsPage';
+import { DeliveriesPage } from './pages/notify/DeliveriesPage';
 import { RulesPage } from './pages/ai/RulesPage';
 
 type AuthStatus = { needsSetup: boolean; user: CurrentUser | null };
@@ -61,7 +66,8 @@ export function App() {
       {/* AI 相关页面原来在设置下，旧地址（书签等）跳到新位置；放在布局外，免得侧栏把旧地址记成「设置」上次打开的页面 */}
       <Route path="/settings/ai" element={<Navigate to="/ai/models" replace />} />
       <Route path="/settings/analysis" element={<Navigate to="/ai/analysis" replace />} />
-      <Route path="/settings/channels" element={<Navigate to="/ai/channels" replace />} />
+      <Route path="/settings/channels" element={<Navigate to="/notify/channels" replace />} />
+      <Route path="/ai/channels" element={<Navigate to="/notify/channels" replace />} />
       <Route path="/settings/rules" element={<Navigate to="/ai/rules" replace />} />
       <Route path="/settings/audit" element={<Navigate to="/audit" replace />} />
       <Route element={<AppLayout username={status.data.user.username} />}>
@@ -89,10 +95,15 @@ export function App() {
         <Route path="/ai/analysis" element={<AnalysisPage />} />
         <Route path="/ai/labels" element={<LabelsPage />} />
         <Route path="/ai/prompts" element={<PromptsPage />} />
-        <Route path="/ai/channels" element={<ChannelsPage />} />
         <Route path="/ai/rules" element={<RulesPage />} />
         <Route path="/ai/requests" element={<AiRequestsPage />} />
         <Route path="/ai/stats" element={<AiStatsPage />} />
+        <Route path="/security" element={<SecurityModePage />} />
+        <Route path="/security/rules" element={<SecurityRulesPage />} />
+        <Route path="/security/brands" element={<SecurityBrandsPage />} />
+        <Route path="/security/trusted" element={<SecurityTrustedPage />} />
+        <Route path="/notify/channels" element={<ChannelsPage />} />
+        <Route path="/notify/deliveries" element={<DeliveriesPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

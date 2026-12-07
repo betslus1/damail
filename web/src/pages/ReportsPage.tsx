@@ -501,7 +501,7 @@ function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }
             <BellOutlined style={{ marginTop: 3 }} />
             <span>
               {t.reports.pushHint[0]}
-              <Link to="/ai/channels">{t.reports.pushHint[1]}</Link>
+              <Link to="/notify/channels">{t.reports.pushHint[1]}</Link>
               {t.reports.pushHint[2]}
             </span>
           </Flex>

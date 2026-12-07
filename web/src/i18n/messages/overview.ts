@@ -20,6 +20,11 @@ const zh = {
   mobileToday: '今日',
   mobileImportant: '重要',
   mobileSummary: '今日摘要',
+  summaryTitle: '邮件摘要',
+  summaryAsOf: (time: string) => `统计截至 ${time} · 非实时`,
+  refreshSummary: '更新今日摘要',
+  summaryMissing: '暂无摘要，可手动更新。',
+  billsLoadError: '无法加载待付款项',
   summaryTime: 'M月D日 HH:mm',
   viewDaily: '查看日报',
   needsReply: '需要回复',
@@ -54,6 +59,11 @@ const en: typeof zh = {
   mobileToday: 'Today',
   mobileImportant: 'Important',
   mobileSummary: "Today's summary",
+  summaryTitle: 'Mail summary',
+  summaryAsOf: (time: string) => `Data through ${time} · snapshot`,
+  refreshSummary: 'Refresh today’s summary',
+  summaryMissing: 'No summary yet. Refresh to generate one.',
+  billsLoadError: 'Could not load payment requests',
   summaryTime: 'MMM D HH:mm',
   viewDaily: 'Open daily report',
   needsReply: 'Needs reply',
@@ -66,6 +76,6 @@ const en: typeof zh = {
   noSubject: '(no subject)',
 };
 
-const ru: typeof zh = { ...en, weekdays: ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'], dateFormat: 'D MMMM', receivedToday: (n: number) => ` · Получено сегодня: ${n}`, tiles: { pending: 'Черновики на подтверждении', pendingHint: 'Ответы ИИ, отправляемые только после вашего подтверждения', important: 'Важные непрочитанные', importantHint: 'Непрочитанные входящие с высоким приоритетом по оценке ИИ', followUps: 'Срок напоминаний', followUpsHint: 'Отправленные письма без ответа, срок напоминания по которым наступил', inbox: 'Непрочитанные входящие', inboxHint: 'Непрочитанная почта во всех входящих' }, syncError: (names: string[]) => `Ошибка синхронизации: ${names.join(', ')}`, fix: 'Исправить', todaySummary: (time: string) => `Сводка за сегодня · создана ${time}`, mobileUnread: 'Непрочитанные', mobileToday: 'Сегодня', mobileImportant: 'Важные', mobileSummary: 'Сводка за сегодня', summaryTime: 'D MMM HH:mm', viewDaily: 'Открыть дневной отчёт', needsReply: 'Требуют ответа', needsReplyEmpty: 'Нет писем, ожидающих вашего ответа', importantUnread: 'Важные непрочитанные', importantEmpty: 'Нет важных непрочитанных писем', bills: 'Счета к оплате', dueOn: (date: string) => `Срок: ${date}`, all: 'Все', noSubject: '(без темы)' };
+const ru: typeof zh = { ...en, weekdays: ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'], dateFormat: 'D MMMM', receivedToday: (n: number) => ` · Получено сегодня: ${n}`, tiles: { pending: 'Черновики на подтверждении', pendingHint: 'Ответы ИИ, отправляемые только после вашего подтверждения', important: 'Важные непрочитанные', importantHint: 'Непрочитанные входящие с высоким приоритетом по оценке ИИ', followUps: 'Срок напоминаний', followUpsHint: 'Отправленные письма без ответа, срок напоминания по которым наступил', inbox: 'Непрочитанные входящие', inboxHint: 'Непрочитанная почта во всех входящих' }, syncError: (names: string[]) => `Ошибка синхронизации: ${names.join(', ')}`, fix: 'Исправить', todaySummary: (time: string) => `Сводка за сегодня · создана ${time}`, mobileUnread: 'Непрочитанные', mobileToday: 'Сегодня', mobileImportant: 'Важные', mobileSummary: 'Сводка за сегодня', summaryTitle: 'Сводка почты', summaryAsOf: (time: string) => `Данные на ${time} · не в реальном времени`, refreshSummary: 'Обновить сводку за сегодня', summaryMissing: 'Сводки пока нет. Нажмите обновить, чтобы создать её.', billsLoadError: 'Не удалось загрузить счета к оплате', summaryTime: 'D MMM HH:mm', viewDaily: 'Открыть дневной отчёт', needsReply: 'Требуют ответа', needsReplyEmpty: 'Нет писем, ожидающих вашего ответа', importantUnread: 'Важные непрочитанные', importantEmpty: 'Нет важных непрочитанных писем', bills: 'Счета к оплате', dueOn: (date: string) => `Срок: ${date}`, all: 'Все', noSubject: '(без темы)' };
 
 export default { zh, en, ru };

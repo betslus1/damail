@@ -1,4 +1,5 @@
 import {
+  AlertOutlined,
   ApiOutlined,
   BarChartOutlined,
   NotificationOutlined,
@@ -16,7 +17,9 @@ import {
   SafetyCertificateOutlined,
   SafetyOutlined,
   SecurityScanOutlined,
+  SlidersOutlined,
   ThunderboltOutlined,
+  TrademarkOutlined,
   EditOutlined,
   FileSearchOutlined,
   CodeOutlined,
@@ -55,7 +58,7 @@ import {
 } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { App as AntApp, Avatar, Badge, Button, ConfigProvider, Drawer, Dropdown, Flex, Grid, Layout, Menu, Tooltip, theme, type MenuProps } from 'antd';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { api, type AccountSummary, type CurrentUser, type Folder } from '../api';
 import { t } from '../i18n';
@@ -105,10 +108,10 @@ const SIDER_MIN = 200;
 const SIDER_DEFAULT = 220;
 const SIDER_MAX = 380;
 
-// 左侧图标栏的入口，按用途分组：处理邮件（概览、邮件、草稿、订阅）→ 回顾（报告、统计）→ 智能，设置固定在底部。
-// 邮件、草稿、智能和设置有子菜单，显示在右边面板里；其他入口直接打开页面，面板隐藏
-type Section = 'home' | 'mail' | 'drafts' | 'reports' | 'stats' | 'subscriptions' | 'contacts' | 'ai' | 'audit' | 'settings';
-type PanelSection = 'mail' | 'drafts' | 'ai' | 'settings';
+// 左侧图标栏的入口，按用途分组：处理邮件（概览、邮件、草稿、订阅、通讯录）→ 回顾（报告、统计）→ 智能 / 安全 / 通知 → 审计，设置固定在底部。
+// 邮件、草稿、智能、安全、通知和设置有子菜单，显示在右边面板里；其他入口直接打开页面，面板隐藏
+type Section = 'home' | 'mail' | 'drafts' | 'reports' | 'stats' | 'subscriptions' | 'contacts' | 'ai' | 'security' | 'notify' | 'audit' | 'settings';
+type PanelSection = 'mail' | 'drafts' | 'ai' | 'security' | 'notify' | 'settings';
 // 名字按当前语言取：t.layout.sections[key]
 const SECTIONS: { key: Section; icon: ReactNode; home: string }[] = [
   { key: 'home', icon: <HomeOutlined />, home: '/' },
@@ -119,12 +122,14 @@ const SECTIONS: { key: Section; icon: ReactNode; home: string }[] = [
   { key: 'reports', icon: <ProfileOutlined />, home: '/reports' },
   { key: 'stats', icon: <BarChartOutlined />, home: '/dashboard' },
   { key: 'ai', icon: <RobotOutlined />, home: '/ai/models' },
+  { key: 'security', icon: <SafetyOutlined />, home: '/security' },
+  { key: 'notify', icon: <BellOutlined />, home: '/notify/channels' },
   { key: 'audit', icon: <SecurityScanOutlined />, home: '/audit' },
   { key: 'settings', icon: <SettingOutlined />, home: '/settings/accounts' },
 ];
 // 这些入口前面画一条分隔线，把分组隔开
 const GROUP_START: Section[] = ['reports', 'ai', 'audit'];
-const hasPanel = (x: Section): x is PanelSection => x === 'mail' || x === 'drafts' || x === 'ai' || x === 'settings';
+const hasPanel = (x: Section): x is PanelSection => x === 'mail' || x === 'drafts' || x === 'ai' || x === 'security' || x === 'notify' || x === 'settings';
 const sectionOf = (path: string): Section => {
   if (path === '/') return 'home';
   if (path === '/outbox') return 'drafts';
@@ -133,6 +138,8 @@ const sectionOf = (path: string): Section => {
   if (path === '/subscriptions') return 'subscriptions';
   if (path === '/contacts') return 'contacts';
   if (path.startsWith('/ai/')) return 'ai';
+  if (path === '/security' || path.startsWith('/security/')) return 'security';
+  if (path === '/notify' || path.startsWith('/notify/')) return 'notify';
   if (path === '/audit') return 'audit';
   if (path.startsWith('/settings')) return 'settings';
   return 'mail';
@@ -321,7 +328,14 @@ function Shell({ username }: { username: string }) {
   const hasJunk = (folders.data ?? []).some((f) => f.syncEnabled && f.specialUse === '\\Junk');
 
   const selectedKey = useMemo(() => {
-    if (location.pathname.startsWith('/settings') || location.pathname.startsWith('/ai/')) return location.pathname;
+    if (
+      location.pathname.startsWith('/settings') ||
+      location.pathname.startsWith('/ai/') ||
+      location.pathname === '/security' ||
+      location.pathname.startsWith('/security/') ||
+      location.pathname.startsWith('/notify/')
+    )
+      return location.pathname;
     if (location.pathname === '/outbox') return `/outbox?tab=${params.get('tab') ?? defaultDraftTab(pendingCount)}`;
     if (params.get('folder')) return `folder:${params.get('folder')}`;
     const category = !params.get('account') && categoryOfQuery(params.get('q'));
@@ -449,6 +463,12 @@ function Shell({ username }: { username: string }) {
         ...(hasExtraFolders ? [{ key: 'view:all', icon: <MailOutlined />, label: row(t.layout.mail.all, count(st?.allTotal ?? 0)) }] : []),
         // 所有邮箱的垃圾邮件：「全部邮件」等视图不含垃圾邮件，误判进去的邮件在这里集中看
         ...(hasJunk ? [{ key: 'view:junk', icon: <WarningOutlined />, label: row(t.layout.mail.junk, count(st?.junkTotal ?? 0)) }] : []),
+        // 安全检测判为可疑或危险的邮件（不含垃圾邮件、垃圾箱），有未读时数字按警示色显示
+        {
+          key: 'view:risky',
+          icon: <AlertOutlined />,
+          label: row(t.layout.mail.risky, count(st?.riskyTotal ?? 0, st?.riskyUnread ? 'warning' : 'total')),
+        },
         // AI 分类，默认收起，展开状态和邮箱一起记在本地
         {
           key: 'cats',
@@ -513,22 +533,29 @@ function Shell({ username }: { username: string }) {
                 : count(draftCount[tab.key]),
         ),
       })),
-      // 按依赖排：先有模型，才能分析邮件；规则用到分析结果和通知渠道
+      // 按依赖排：先有模型，才能分析邮件、打分类与标签，再按分析结果执行收信规则，最后微调提示词
       ai: [
         ...group(t.layout.ai.analysis, [
           { key: '/ai/models', icon: <RobotOutlined />, label: t.layout.ai.models },
           { key: '/ai/analysis', icon: <FileSearchOutlined />, label: t.layout.ai.mailAnalysis },
           { key: '/ai/labels', icon: <TagOutlined />, label: t.layout.ai.labels },
-          { key: '/ai/prompts', icon: <CodeOutlined />, label: t.layout.ai.prompts },
-        ]),
-        ...group(t.layout.ai.automation, [
-          { key: '/ai/channels', icon: <BellOutlined />, label: t.layout.ai.channels },
           { key: '/ai/rules', icon: <ThunderboltOutlined />, label: t.layout.ai.rules },
+          { key: '/ai/prompts', icon: <CodeOutlined />, label: t.layout.ai.prompts },
         ]),
         ...group(t.layout.ai.usage, [
           { key: '/ai/requests', icon: <UnorderedListOutlined />, label: t.layout.ai.requests },
           { key: '/ai/stats', icon: <LineChartOutlined />, label: t.layout.ai.stats },
         ]),
+      ],
+      security: [
+        { key: '/security', icon: <AlertOutlined />, label: t.layout.security.mode },
+        { key: '/security/rules', icon: <SlidersOutlined />, label: t.layout.security.rules },
+        { key: '/security/brands', icon: <TrademarkOutlined />, label: t.layout.security.brands },
+        { key: '/security/trusted', icon: <SafetyCertificateOutlined />, label: t.layout.security.trusted },
+      ],
+      notify: [
+        { key: '/notify/channels', icon: <BellOutlined />, label: t.layout.notify.channels },
+        { key: '/notify/deliveries', icon: <HistoryOutlined />, label: t.layout.notify.deliveries },
       ],
       settings: [
         ...group(t.layout.settings.basic, [
@@ -621,8 +648,8 @@ function Shell({ username }: { username: string }) {
     const st = stats.data;
     if (kind === 'view') {
       if (value === 'sent' || value === 'waiting' || value === 'junk') return null;
-      const unread: Record<string, number | undefined> = { inbox: totalUnread, important: importantUnread, unread: st?.unreadTotal };
-      const name = t.layout.mail[value as 'inbox' | 'important' | 'unread' | 'starred' | 'all'];
+      const unread: Record<string, number | undefined> = { inbox: totalUnread, important: importantUnread, unread: st?.unreadTotal, risky: st?.riskyUnread };
+      const name = t.layout.mail[value as 'inbox' | 'important' | 'unread' | 'starred' | 'all' | 'risky'];
       return { name, url, unreadFilter: value !== 'unread', markRead: { body: { view: value }, unread: unread[value] } };
     }
     if (kind === 'cat')
@@ -722,9 +749,72 @@ function Shell({ username }: { username: string }) {
       >
         <span className="rail-icon">{x.icon}</span>
       </Badge>
-      <span className="rail-label">{(x.key === 'subscriptions' || x.key === 'contacts' ? t.layout.railShort[x.key] : null) ?? t.layout.sections[x.key]}</span>
+      <span className="rail-label">
+        {(x.key === 'subscriptions' || x.key === 'contacts' || x.key === 'notify' ? t.layout.railShort[x.key] : null) ?? t.layout.sections[x.key]}
+      </span>
     </button>
   );
+
+  const railSections = useMemo(() => SECTIONS.filter((x) => x.key !== 'settings'), []);
+  const railSectionKey = railSections.map((x) => x.key).join(',');
+  const railScrollRef = useRef<HTMLDivElement>(null);
+  const railBottomRef = useRef<HTMLDivElement>(null);
+  // 记住带文字时滚动区和底部「助手 / 设置」一共需要多高，用于切回带文字模式时避免在临界高度来回跳
+  const railRequiredHeight = useRef(0);
+  const [railCompact, setRailCompact] = useState(false);
+  const railCompactRef = useRef(railCompact);
+  railCompactRef.current = railCompact;
+
+  const measureRail = useCallback(() => {
+    const el = railScrollRef.current;
+    if (!el) return;
+    // 横向布局（如窄屏底栏）不启用紧凑模式
+    if (getComputedStyle(el).flexDirection !== 'column') {
+      railRequiredHeight.current = 0;
+      if (railCompactRef.current) {
+        railCompactRef.current = false;
+        setRailCompact(false);
+      }
+      return;
+    }
+    if (!el.clientHeight) return;
+    const bottomHeight = railBottomRef.current?.getBoundingClientRect().height ?? 0;
+    if (!railCompactRef.current) {
+      if (el.scrollHeight > el.clientHeight + 1) {
+        // 紧凑模式也会让底部「助手 / 设置」变矮，把两块合起来量，切回时才不会因为滚动区变高而反复横跳
+        railRequiredHeight.current = el.scrollHeight + bottomHeight;
+        railCompactRef.current = true;
+        setRailCompact(true);
+      }
+    } else if (railRequiredHeight.current > 0 && el.clientHeight + bottomHeight >= railRequiredHeight.current + 1) {
+      railRequiredHeight.current = 0;
+      railCompactRef.current = false;
+      setRailCompact(false);
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    // 入口变化时先切回带文字状态，让下一次布局测量最新的所需高度
+    if (railCompactRef.current) {
+      railRequiredHeight.current = 0;
+      railCompactRef.current = false;
+      setRailCompact(false);
+      return;
+    }
+    measureRail();
+  }, [railSectionKey, measureRail]);
+
+  useLayoutEffect(() => {
+    measureRail();
+  }, [railCompact, measureRail]);
+
+  useEffect(() => {
+    const el = railScrollRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measureRail);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [measureRail]);
 
   return (
     <Layout hasSider={!mobile} className={`app-shell${mobile ? ' mobile' : ''}`} style={{ height: '100%' }}>
@@ -735,7 +825,7 @@ function Shell({ username }: { username: string }) {
         align="center"
         component="nav"
         aria-label={t.layout.mainNav}
-        className="app-rail"
+        className={`app-rail${railCompact ? ' rail-compact' : ''}`}
         style={{ width: RAIL_WIDTH, flex: 'none', height: '100%' }}
       >
         <Flex align="center" justify="center" style={{ height: 56, flex: 'none' }}>
@@ -757,8 +847,8 @@ function Shell({ username }: { username: string }) {
           </Tooltip>
         )}
         {/* 入口多，窗口矮时这一段可以滚动，设置和头像始终在底部 */}
-        <Flex vertical align="center" gap={4} className="rail-scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto', width: '100%' }}>
-          {SECTIONS.filter((x) => x.key !== 'settings').map((x) => (
+        <Flex ref={railScrollRef} vertical align="center" gap={4} className="rail-scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto', width: '100%' }}>
+          {railSections.map((x) => (
             <Fragment key={x.key}>
               {GROUP_START.includes(x.key) && <div className="rail-sep" role="separator" />}
               {railItem(x)}
@@ -776,7 +866,7 @@ function Shell({ username }: { username: string }) {
           </Tooltip>
         )}
         {/* AI 助手入口放在图标栏，不再浮在内容上挡住分页和按钮 */}
-        <Flex vertical align="center" gap={4} style={{ paddingTop: 4, flex: 'none' }}>
+        <Flex ref={railBottomRef} vertical align="center" gap={4} style={{ paddingTop: 4, flex: 'none' }}>
           <button
             type="button"
             className={`rail-item${assistantOpen ? ' active' : ''}`}

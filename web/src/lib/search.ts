@@ -111,6 +111,10 @@ const FLAG_ALIAS: Record<string, string> = {
   今天: 'after:today',
   近7天: 'after:7d',
   近30天: 'after:30d',
+  有风险: 'is:risky',
+  风险邮件: 'is:risky',
+  危险邮件: 'is:dangerous',
+  可疑邮件: 'is:suspicious',
 };
 
 /** 英文状态 → 中文界面里显示的写法 */
@@ -125,6 +129,9 @@ export const FLAG_ZH: Record<string, string> = {
   'after:today': '今天',
   'after:7d': '近7天',
   'after:30d': '近30天',
+  'is:risky': '有风险',
+  'is:dangerous': '危险邮件',
+  'is:suspicious': '可疑邮件',
 };
 
 /** 日期值的中文写法：今天、昨天、7天、2周、3个月、1年 */
@@ -332,7 +339,21 @@ export type KeyOption = {
 
 /** 输入的是中文就补中文写法，否则补英文写法；两边的别名都能联想 */
 const KEY_ORDER: SearchKey[] = ['from', 'to', 'subject', 'account', 'folder', 'label', 'category', 'priority', 'after', 'before'];
-const FLAG_ORDER = ['is:unread', 'is:starred', 'has:attachment', 'is:needs-reply', 'has:code', 'is:answered', 'is:read', 'after:today', 'after:7d', 'after:30d'];
+const FLAG_ORDER = [
+  'is:unread',
+  'is:starred',
+  'has:attachment',
+  'is:needs-reply',
+  'has:code',
+  'is:answered',
+  'is:read',
+  'after:today',
+  'after:7d',
+  'after:30d',
+  'is:risky',
+  'is:dangerous',
+  'is:suspicious',
+];
 /** 英文界面里状态的联想词（is:unread 也能用 unread 联想出来） */
 const FLAG_EN_WORDS: Record<string, string[]> = {
   'after:today': ['today'],
@@ -340,6 +361,9 @@ const FLAG_EN_WORDS: Record<string, string[]> = {
   'after:30d': ['month', '30d'],
   'is:needs-reply': ['reply', 'needs-reply'],
   'has:code': ['code'],
+  'is:risky': ['risk', 'risky', 'phishing'],
+  'is:dangerous': ['danger', 'dangerous'],
+  'is:suspicious': ['suspicious'],
 };
 
 export function keyOptions(typed: string, limit = 6): KeyOption[] {

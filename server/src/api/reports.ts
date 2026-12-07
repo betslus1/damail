@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { requireAuth, requireScope, requireSession, type AppEnv } from '../auth/index.js';
 import { ActionError } from '../services/actions.js';
 import { ANALYTICS_RANGES, getAnalytics, type AnalyticsRange } from '../services/analytics.js';
-import { deleteReport, generateReport, getReport, getReportSettings, listReports, saveReportSettings } from '../services/reports.js';
+import { deleteReport, generateReport, getReport, getReportSettings, listPayableBills, listReports, saveReportSettings } from '../services/reports.js';
 import { L } from '../i18n/index.js';
 
 const kindParam = z.enum(['daily', 'weekly']).optional();
@@ -39,6 +39,7 @@ export const reportsRoutes = new Hono<AppEnv>()
   .use(requireScope('read'))
   .use(allAccounts())
   .get('/', async (c) => c.json(await listReports(kindParam.parse(c.req.query('kind') || undefined), Number(c.req.query('limit') ?? 60))))
+  .get('/payable', async (c) => c.json(await listPayableBills()))
   .get('/:id', async (c) => {
     const r = await getReport(Number(c.req.param('id')));
     if (!r) return c.json({ error: 'not found' }, 404);

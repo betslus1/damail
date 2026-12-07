@@ -9,6 +9,7 @@ import { loadMcpOAuthSettings } from './oauth/settings.js';
 import { startFollowUps, stopFollowUps } from './services/followups.js';
 import { startJobs, stopJobs } from './services/jobs.js';
 import { backfillListInfo } from './services/subscriptions.js';
+import { backfillSecurity } from './services/security.js';
 import { collectRawGarbage } from './services/raw-gc.js';
 import { syncBuiltins } from './services/catalog.js';
 import './services/notify.js';
@@ -38,6 +39,8 @@ await startJobs();
 startReports();
 startFollowUps();
 void backfillListInfo();
+// 没做过安全检测的邮件（功能上线前收到的、规则改过的）补算一遍，风险邮件列表才完整
+void backfillSecurity();
 // 过期的授权码 / 令牌本来就不会被接受，这里只回收空间
 // OAuth 可在网页上随时开启，过期记录的清理一直跑（没有记录时只是一条空 DELETE）
 const oauthPurge = setInterval(() => void purgeExpiredOAuthPayloads().catch(() => {}), 3600_000);

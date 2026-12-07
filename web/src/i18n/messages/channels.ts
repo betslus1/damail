@@ -170,6 +170,26 @@ const zh = {
   historyTitle: (name: string) => `推送记录：${name}`,
   content: '内容',
   status: '状态',
+  // 不在订阅列表里的触发事件（如规则推送、测试通知）
+  extraEvents: {
+    'rule.matched': '收信规则触发',
+    test: '测试通知',
+  } as Record<string, string>,
+  deliveries: {
+    title: '推送记录',
+    desc: '通知渠道的发送记录，保留最近 14 天。',
+    allChannels: '全部渠道',
+    allStatus: '全部状态',
+    allEvents: '全部事件',
+    time: '时间',
+    channel: '渠道',
+    event: '事件',
+    deletedChannel: (id: number | null) => (id != null ? `已删除的渠道 #${id}` : '已删除的渠道'),
+    empty: '暂无推送记录',
+    loadMore: '加载更多',
+    noMore: '没有更多记录了',
+    loadedCount: (n: number) => `已加载 ${n} 条`,
+  },
 };
 
 const en: typeof zh = {
@@ -206,9 +226,29 @@ const en: typeof zh = {
   historyTitle: (name: string) => `Delivery history: ${name}`,
   content: 'Content',
   status: 'Status',
+  extraEvents: {
+    'rule.matched': 'Inbox rule matched',
+    test: 'Test notification',
+  },
+  deliveries: {
+    title: 'Delivery log',
+    desc: 'Notification delivery history across all channels, kept for 14 days.',
+    allChannels: 'All channels',
+    allStatus: 'All statuses',
+    allEvents: 'All events',
+    time: 'Time',
+    channel: 'Channel',
+    event: 'Event',
+    deletedChannel: (id: number | null) => (id != null ? `Deleted channel #${id}` : 'Deleted channel'),
+    empty: 'No delivery records',
+    loadMore: 'Load more',
+    noMore: 'No more records',
+    loadedCount: (n: number) => `${n} loaded`,
+  },
 };
 
 const ru: typeof zh = { ...en,
+  deliveries: { title: 'Журнал доставки', desc: 'История уведомлений по всем каналам за 14 дней.', allChannels: 'Все каналы', allStatus: 'Все статусы', allEvents: 'Все события', time: 'Время', channel: 'Канал', event: 'Событие', deletedChannel: (id: number | null) => id != null ? `Удалённый канал #${id}` : 'Удалённый канал', empty: 'Нет записей', loadMore: 'Загрузить ещё', noMore: 'Больше нет записей', loadedCount: (n: number) => `Загружено: ${n}` },
   types: {
     bark: { ...enTypes.bark, desc: 'Push-уведомления на iPhone', steps: ['Установите Bark на iPhone', 'Скопируйте URL уведомлений с главного экрана, например https://api.day.app/XXXX/', 'Введите часть XXXX в поле ключа ниже'], fields: { key: { ...enTypes.bark.fields.key!, label: 'Ключ', placeholder: 'Часть URL после api.day.app/' }, server: { ...enTypes.bark.fields.server!, label: 'Сервер', extra: 'Меняйте только при использовании собственного сервера Bark' } } },
     wecom: { ...enTypes.wecom, desc: 'Уведомления в группу WeCom', steps: ['Откройте групповой чат и нажмите «…» вверху справа', 'Выберите «Message push» или «Group robot» → добавить робота', 'Скопируйте URL вебхука робота'], fields: { webhook: { ...enTypes.wecom.fields.webhook!, label: 'URL вебхука' } } },

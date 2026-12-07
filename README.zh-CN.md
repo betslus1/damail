@@ -34,6 +34,7 @@
 | | |
 |---|---|
 | **邮件** | IMAP IDLE 实时推送、Microsoft Graph、会话归并、跨文件夹去重、中文搜索、富文本写信、签名、延迟发送可撤销、定时发送 |
+| **钓鱼邮件检测（测试版）** | 默认使用本地离线规则，可选 AI 辅助判断。风险邮件集中展示，打开风险链接前会要求确认。正常邮件也可能触发提醒。 |
 | **AI** | 邮件分析（分类、优先级、是否需回复、摘要、关键信息提取）、根据邮件推荐自定义标签、自然语言搜索、带引用来源的站内助手、一键翻译、用量与费用统计 |
 | **自动化** | 支持 AI 条件和试运行的收信规则，推送到 Bark / 企业微信 / 钉钉 / 飞书 / Telegram / Webhook，日报周报、邮件统计、等回复追踪与跟进提醒 |
 | **订阅管理** | 按打开率找出很少打开的订阅邮件，一键退订（RFC 8058），不用打开发件方网站 |
@@ -180,6 +181,14 @@ GreenMail 容器提供本地测试邮箱，开发全程不需要真实邮箱。�
 
 请**不要**在公开 Issue 中报告安全问题，请通过 [GitHub 私密漏洞报告](https://github.com/gopkg-dev/damail/security/advisories/new)提交，我们会尽快回复。
 
+## 社区
+
+- [LINUX DO](https://linux.do/)（中文技术社区）
+
 ## 许可证
 
 [MIT](LICENSE)
+
+## Star 历史
+
+[![Star 历史图表](https://api.star-history.com/chart?repos=gopkg-dev/damail&type=date&legend=top-left)](https://www.star-history.com/?repos=gopkg-dev/damail&type=date&legend=top-left)

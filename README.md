@@ -34,6 +34,7 @@ AI agents get scoped, auditable access to it through MCP and a REST API.
 | | |
 |---|---|
 | **Mail** | IMAP IDLE push, Microsoft Graph, threading, cross-folder dedup, CJK-friendly search, rich-text compose, signatures, undo send, scheduled send |
+| **Phishing detection (Beta)** | Checks mail offline by default, with optional AI analysis. Review alerts in the Risky view and confirm before opening flagged links. Legitimate mail can trigger warnings. |
 | **AI** | Mail analysis (category, priority, needs-reply, summary, extracted info), custom labels suggested from your mail, natural-language search, a chat assistant that cites sources, one-click translation, token usage and cost tracking |
 | **Automation** | Inbox rules with AI conditions and dry runs, notifications to Bark, WeCom, DingTalk, Feishu, Telegram or a webhook, daily and weekly reports, mail stats, awaiting-reply tracking, follow-up reminders |
 | **Subscriptions** | Find newsletters you rarely open, sorted by open rate, and unsubscribe in one click (RFC 8058) without visiting the sender's site |
@@ -180,6 +181,14 @@ Issues and pull requests are welcome.
 
 Please **do not** report security issues in public issues. Use [GitHub private vulnerability reporting](https://github.com/gopkg-dev/damail/security/advisories/new) instead, and we will reply as soon as we can.
 
+## Community
+
+- [LINUX DO](https://linux.do/)
+
 ## License
 
 [MIT](LICENSE)
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/chart?repos=gopkg-dev/damail&type=date&legend=top-left)](https://www.star-history.com/?repos=gopkg-dev/damail&type=date&legend=top-left)
