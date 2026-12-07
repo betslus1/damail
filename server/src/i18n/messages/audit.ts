@@ -279,6 +279,9 @@ const en: typeof zh = {
 };
 
 const ruActions: Record<string, string> = {
+  'PUT /api/admin/security/settings': 'Изменить настройки безопасности',
+  'PATCH /api/admin/security/settings': 'Изменить настройки безопасности',
+  'security.auto_junk': 'Автоматически переместить в спам',
   'auth.setup': "Настроить администратора",
   'auth.login': "Вход",
   'auth.login_failed': "Ошибка входа",

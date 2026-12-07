@@ -248,6 +248,7 @@ const en: typeof zh = {
 };
 
 const ru: typeof zh = { ...en,
+  deliveries: { title: 'Журнал доставки', desc: 'История уведомлений по всем каналам за 14 дней.', allChannels: 'Все каналы', allStatus: 'Все статусы', allEvents: 'Все события', time: 'Время', channel: 'Канал', event: 'Событие', deletedChannel: (id: number | null) => id != null ? `Удалённый канал #${id}` : 'Удалённый канал', empty: 'Нет записей', loadMore: 'Загрузить ещё', noMore: 'Больше нет записей', loadedCount: (n: number) => `Загружено: ${n}` },
   types: {
     bark: { ...enTypes.bark, desc: 'Push-уведомления на iPhone', steps: ['Установите Bark на iPhone', 'Скопируйте URL уведомлений с главного экрана, например https://api.day.app/XXXX/', 'Введите часть XXXX в поле ключа ниже'], fields: { key: { ...enTypes.bark.fields.key!, label: 'Ключ', placeholder: 'Часть URL после api.day.app/' }, server: { ...enTypes.bark.fields.server!, label: 'Сервер', extra: 'Меняйте только при использовании собственного сервера Bark' } } },
     wecom: { ...enTypes.wecom, desc: 'Уведомления в группу WeCom', steps: ['Откройте групповой чат и нажмите «…» вверху справа', 'Выберите «Message push» или «Group robot» → добавить робота', 'Скопируйте URL вебхука робота'], fields: { webhook: { ...enTypes.wecom.fields.webhook!, label: 'URL вебхука' } } },

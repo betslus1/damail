@@ -417,6 +417,7 @@ const russianMeta: Record<string, [string, string]> = {
     "Анализ почты",
     "Классифицирует новые письма, задаёт приоритет, составляет резюме и извлекает ключевые сведения"
   ],
+  "security.classify": ["Анализ почты: проверка фишинга", "Дополнительная оценка признаков фишинга при анализе письма"],
   "labels.classify": [
     "Анализ почты: метки",
     "Определяет подходящие метки по их описаниям"
@@ -467,6 +468,9 @@ for (const item of BUILTIN_PROMPTS) {
   switch (item.key) {
     case 'classify':
       text = text.replace('one English sentence', 'one Russian sentence').replace('action_items in English', 'action_items in Russian');
+      break;
+    case 'security.classify':
+      text = text.replace('written in English', 'written in Russian');
       break;
     case 'reply':
       text += '\nUse Russian for the reply unless the requested language or original message calls for another language.';
