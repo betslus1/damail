@@ -184,7 +184,7 @@ describe('钓鱼邮件流水线防护', () => {
     const security = await import('../src/services/security.js');
     await security.saveSecuritySettings({ autoJunkDangerous: true });
     try {
-      const m = await addPhishingMessage({ threadId: 'auto-junk-missing-folder' });
+      const m = await addPhishingMessage({ threadId: 'auto-junk-missing-folder', fromAddress: 'auto-junk-test@unrelated-au.example.com.au' });
       const before = (await notifyJobs()).length;
       const result = await processMessage(m.id, { autoJunkEligible: true });
       assert.equal(result.security, 'dangerous');
