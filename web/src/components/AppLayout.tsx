@@ -82,7 +82,7 @@ import { RADIUS, useComponentSize, useRadius, type SizeKey } from '../lib/theme'
 const OPEN_KEYS = 'damail.sider.open';
 const WIDTH_KEY = 'damail.sider.width';
 const COLLAPSED_KEY = 'damail.sider.collapsed';
-const RAIL_WIDTH = 68;
+const RAIL_WIDTH = 80;
 
 // 菜单面板的配色交给 styles.css 里的 --mh-* 变量（浅色 / 深色各一套），这里只定尺寸和颜色变量的对应关系
 // 菜单项高度跟着「组件大小」走，圆角跟着「圆角」走（外观设置）
@@ -732,6 +732,7 @@ function Shell({ username }: { username: string }) {
       type="button"
       className={`rail-item${x.key === section && !assistantFull ? ' active' : ''}`}
       title={t.layout.sections[x.key]}
+      aria-label={t.layout.sections[x.key]}
       aria-current={x.key === section ? 'page' : undefined}
       onClick={() => {
         if (assistantFull) expandAssistant(false);
@@ -750,7 +751,7 @@ function Shell({ username }: { username: string }) {
         <span className="rail-icon">{x.icon}</span>
       </Badge>
       <span className="rail-label">
-        {(x.key === 'subscriptions' || x.key === 'contacts' || x.key === 'notify' ? t.layout.railShort[x.key] : null) ?? t.layout.sections[x.key]}
+        {(x.key === 'subscriptions' || x.key === 'contacts' || x.key === 'notify' || x.key === 'security' ? t.layout.railShort[x.key] : null) ?? t.layout.sections[x.key]}
       </span>
     </button>
   );
@@ -802,7 +803,7 @@ function Shell({ username }: { username: string }) {
       return;
     }
     measureRail();
-  }, [railSectionKey, measureRail]);
+  }, [railSectionKey, measureRail, mobile]);
 
   useLayoutEffect(() => {
     measureRail();
@@ -814,7 +815,7 @@ function Shell({ username }: { username: string }) {
     const ro = new ResizeObserver(measureRail);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [measureRail]);
+  }, [measureRail, mobile]);
 
   return (
     <Layout hasSider={!mobile} className={`app-shell${mobile ? ' mobile' : ''}`} style={{ height: '100%' }}>
@@ -866,11 +867,12 @@ function Shell({ username }: { username: string }) {
           </Tooltip>
         )}
         {/* AI 助手入口放在图标栏，不再浮在内容上挡住分页和按钮 */}
-        <Flex ref={railBottomRef} vertical align="center" gap={4} style={{ paddingTop: 4, flex: 'none' }}>
+        <Flex ref={railBottomRef} vertical align="center" gap={4} style={{ paddingTop: 4, flex: 'none', width: '100%' }}>
           <button
             type="button"
             className={`rail-item${assistantOpen ? ' active' : ''}`}
             title={t.layout.assistantTitle}
+            aria-label={t.layout.assistantTitle}
             aria-pressed={assistantOpen}
             onClick={() => setAssistantOpen(!assistantOpen)}
             onPointerEnter={preloadAssistant}
