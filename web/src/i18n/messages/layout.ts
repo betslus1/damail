@@ -14,7 +14,7 @@ const zh = {
     settings: '设置',
   },
   // 图标栏很窄，放不下的名字用短一点的写法
-  railShort: {} as Partial<Record<'subscriptions' | 'contacts' | 'notify' | 'assistant', string>>,
+  railShort: {} as Partial<Record<'subscriptions' | 'contacts' | 'notify' | 'security' | 'assistant', string>>,
   // 侧栏窄，上万的数量缩写
   shortCount: (n: number) => (n >= 10000 ? `${Math.floor(n / 1000) / 10}万` : String(n)),
   accountStatus: {
@@ -233,7 +233,7 @@ const en: typeof zh = {
 const ru: typeof zh = {
   ...en,
   sections: { home: 'Главная', mail: 'Почта', drafts: 'Черновики', subscriptions: 'Рассылки', contacts: 'Контакты', reports: 'Отчёты', stats: 'Статистика', ai: 'ИИ', security: 'Безопасность', notify: 'Уведомления', audit: 'Аудит', settings: 'Настройки' },
-  railShort: { subscriptions: 'Рассылки', contacts: 'Люди', notify: 'Уведомл.', assistant: 'Помощник' }, shortCount: (n: number) => n >= 10000 ? `${Math.floor(n / 100) / 10} тыс.` : String(n),
+  railShort: { subscriptions: 'Рассылки', contacts: 'Люди', notify: 'Уведомл.', security: 'Защита', assistant: 'Помощник' }, shortCount: (n: number) => n >= 10000 ? `${Math.floor(n / 100) / 10} тыс.` : String(n),
   accountStatus: { idle: 'ОК', syncing: 'Синхронизация', connecting: 'Подключение', error: 'Ошибка', disabled: 'Отключён' },
   unreadCount: (n: number) => `Непрочитанных: ${n}`, totalCount: (n: number) => `Всего: ${n}`,
   mail: { inbox: 'Входящие', important: 'Важное', waiting: 'Ожидают ответа', followUpsDue: (n: number) => `Напоминаний: ${n}`, waitingHint: 'Отправленные письма, на которые ещё не ответили', unread: 'Непрочитанные', starred: 'Избранное', sent: 'Отправленные', junk: 'Спам', risky: 'Рискованные', all: 'Вся почта', categories: 'Категории', labels: 'Метки', accounts: 'Аккаунты' },
